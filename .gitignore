@@ -1,0 +1,4 @@
+prev/
+out/
+__pycache__/
+*.pyc
