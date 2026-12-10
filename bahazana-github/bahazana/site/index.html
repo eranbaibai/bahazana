@@ -1,0 +1,962 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>בהאזנה</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#00a884">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="בהאזנה">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: #d1d7db;
+  color: #111b21;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+#artifact-root {
+  min-height: 100vh;
+  padding: 12px 16px 32px;
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+/* WhatsApp green top accent strip behind the window */
+.wa-backdrop {
+  position: relative;
+  margin-top: 8px;
+}
+
+.wa-shell {
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  height: 780px;
+  max-height: 85vh;
+  min-height: 580px;
+  background-color: #ffffff;
+  border: 1px solid #d1d7db;
+  box-shadow: 0 6px 18px rgba(11, 20, 26, 0.14);
+  border-radius: 4px;
+  overflow: hidden;
+  direction: rtl;
+}
+
+/* ---------------- Sidebar (Contacts List) ---------------- */
+.wa-sidebar {
+  display: flex;
+  flex-direction: column;
+  background-color: #ffffff;
+  border-inline-end: 1px solid #e9edef;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.wa-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 59px;
+  padding: 10px 16px;
+  background-color: #f0f2f5;
+  border-bottom: 1px solid #e9edef;
+  flex-shrink: 0;
+}
+
+.wa-profile-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.wa-user-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: #00a884;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.wa-app-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #111b21;
+  margin: 0;
+}
+
+.wa-app-subtitle {
+  font-size: 11px;
+  color: #667781;
+  margin: 0;
+}
+
+.wa-header-icons {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #54656f;
+}
+
+.wa-icon-svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  display: block;
+}
+
+.wa-search-bar {
+  padding: 8px 12px;
+  background-color: #ffffff;
+  border-bottom: 1px solid #f0f2f5;
+  flex-shrink: 0;
+}
+
+.wa-search-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background-color: #f0f2f5;
+  border-radius: 8px;
+  padding: 6px 12px;
+}
+
+.wa-search-box svg {
+  width: 16px;
+  height: 16px;
+  fill: #54656f;
+  flex-shrink: 0;
+}
+
+.wa-search-input {
+  border: none;
+  background: transparent;
+  width: 100%;
+  outline: none;
+  color: #111b21;
+  font-size: 13.5px;
+  font-family: inherit;
+}
+
+.wa-search-input::placeholder {
+  color: #667781;
+}
+
+.wa-filter-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 8px;
+  background-color: #ffffff;
+  border-bottom: 1px solid #e9edef;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.wa-pill {
+  border: none;
+  background-color: #f0f2f5;
+  color: #54656f;
+  border-radius: 16px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: inherit;
+}
+
+.wa-pill:hover {
+  background-color: #e9edef;
+}
+
+.wa-pill.is-active {
+  background-color: #e7fce3;
+  color: #008069;
+  font-weight: 600;
+}
+
+.wa-contact-list {
+  flex: 1;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background-color: #ffffff;
+}
+
+.wa-contact-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+  border-bottom: 1px solid #f0f2f5;
+  transition: background-color 0.12s ease;
+}
+
+.wa-contact-item:hover {
+  background-color: #f5f6f6;
+}
+
+.wa-contact-item.is-selected {
+  background-color: #f0f2f5;
+}
+
+.wa-contact-item[hidden] {
+  display: none;
+}
+
+.wa-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 12.5px;
+  color: #ffffff;
+  flex-shrink: 0;
+  letter-spacing: 0.02em;
+  direction: ltr;
+}
+
+.wa-avatar--green { background-color: #00a884; }
+.wa-avatar--teal { background-color: #008069; }
+.wa-avatar--blue { background-color: #027eb5; }
+.wa-avatar--indigo { background-color: #5e47d2; }
+.wa-avatar--amber { background-color: #d97706; }
+.wa-avatar--slate { background-color: #54656f; }
+
+.wa-contact-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.wa-contact-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.wa-contact-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #111b21;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wa-contact-ticker {
+  font-size: 12px;
+  font-weight: 700;
+  color: #008069;
+  margin-inline-start: 4px;
+  direction: ltr;
+  display: inline-block;
+}
+
+.wa-contact-time {
+  font-size: 11.5px;
+  color: #667781;
+  flex-shrink: 0;
+}
+
+.wa-contact-item.has-unread .wa-contact-time {
+  color: #00a884;
+  font-weight: 600;
+}
+
+.wa-contact-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wa-contact-preview {
+  font-size: 13px;
+  color: #667781;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+
+.wa-unread-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background-color: #25d366;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.wa-unread-badge[hidden] {
+  display: none;
+}
+
+/* ---------------- Chat Window (Right / Main Pane) ---------------- */
+.wa-chat-pane {
+  display: flex;
+  flex-direction: column;
+  background-color: #efeae2;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.wa-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 59px;
+  padding: 10px 16px;
+  background-color: #f0f2f5;
+  border-bottom: 1px solid #d1d7db;
+  flex-shrink: 0;
+}
+
+.wa-chat-header-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.wa-back-btn {
+  display: none;
+  border: none;
+  background: transparent;
+  color: #54656f;
+  padding: 4px;
+  cursor: pointer;
+}
+
+.wa-chat-peer-title {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: #111b21;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wa-chat-peer-status {
+  font-size: 12px;
+  color: #667781;
+  margin: 1px 0 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wa-chat-threads-viewport {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 5% 20px;
+  background-color: #efeae2;
+  background-image: radial-gradient(#d8d2c9 0.85px, transparent 0.85px);
+  background-size: 18px 18px;
+}
+
+.wa-thread[hidden] {
+  display: none;
+}
+
+.wa-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wa-encryption-chip,
+.wa-date-chip {
+  align-self: center;
+  background-color: #ffffff;
+  color: #54656f;
+  font-size: 12px;
+  padding: 5px 12px;
+  border-radius: 7.5px;
+  box-shadow: 0 1px 1px rgba(11, 20, 26, 0.08);
+  text-align: center;
+  max-width: 90%;
+  margin: 4px 0;
+}
+
+.wa-encryption-chip {
+  background-color: #fff5c4;
+  color: #54656f;
+  font-size: 11.5px;
+}
+
+/* Message Bubbles */
+.wa-msg {
+  position: relative;
+  max-width: 78%;
+  padding: 8px 11px 6px;
+  border-radius: 7.5px;
+  box-shadow: 0 1px 0.8px rgba(11, 20, 26, 0.13);
+  word-wrap: break-word;
+}
+
+/* Incoming from company/wire/broker */
+.wa-msg--in {
+  align-self: flex-start;
+  background-color: #ffffff;
+  border-start-start-radius: 0;
+}
+
+/* Outgoing / Desk note */
+.wa-msg--out {
+  align-self: flex-end;
+  background-color: #d9fdd3;
+  border-start-end-radius: 0;
+}
+
+.wa-msg-sender {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #008069;
+  margin-bottom: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wa-msg-sender--broker {
+  color: #027eb5;
+}
+
+.wa-msg-sender--filing {
+  color: #b45309;
+}
+
+.wa-msg-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background-color: #f0f2f5;
+  color: #54656f;
+}
+
+.wa-msg-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #111b21;
+}
+
+.wa-msg-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #667781;
+  direction: ltr;
+}
+
+.wa-ticks {
+  color: #53bdeb;
+  font-weight: 700;
+  font-size: 11.5px;
+}
+
+/* Bottom Composer Bar */
+.wa-composer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 8px 16px;
+  background-color: #f0f2f5;
+  border-top: 1px solid #d1d7db;
+  flex-shrink: 0;
+}
+
+.wa-composer-box {
+  flex: 1;
+  background-color: #ffffff;
+  border-radius: 8px;
+  padding: 9px 14px;
+  color: #667781;
+  font-size: 13.5px;
+  border: 1px solid #e9edef;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wa-send-circle {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background-color: #00a884;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* References section styling */
+main > [data-cite-refs-slot],
+.references {
+  margin-block-start: 24px;
+  background-color: #ffffff;
+  border: 1px solid #d1d7db;
+  border-radius: 6px;
+  padding: 16px 20px;
+  direction: ltr;
+}
+
+.references h2 {
+  font-optical-sizing: auto;
+  font-variation-settings: normal;
+  font-variant-numeric: normal;
+  font-variant-alternates: styleset(inter-ss07, inter-ss08) character-variant(inter-cv08, inter-cv10, inter-cv11);
+  font-family: InterVariable, Inter, system-ui, sans-serif;
+  font-weight: 560;
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  letter-spacing: -0.02em;
+  font-feature-settings: normal;
+  color: #111b21;
+  margin-top: 0;
+}
+
+/* Mobile responsiveness (375px phone support) */
+@media (max-width: 820px) {
+  #artifact-root {
+    padding: 8px 16px 24px;
+  }
+
+  .wa-shell {
+    grid-template-columns: 1fr;
+    height: 680px;
+  }
+
+  .wa-shell.mobile-chat-open .wa-sidebar {
+    display: none;
+  }
+
+  .wa-shell:not(.mobile-chat-open) .wa-chat-pane {
+    display: none;
+  }
+
+  .wa-back-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .wa-msg {
+    max-width: 90%;
+  }
+
+  .wa-chat-threads-viewport {
+    padding: 12px 12px 16px;
+  }
+}</style>
+<style>
+html, body { height: 100%; }
+body { background: #f0f2f5; }
+#artifact-root { padding: 0 !important; max-width: none !important; min-height: 100vh; min-height: 100dvh; }
+.wa-shell { height: 100vh !important; height: 100dvh !important; max-height: none !important; min-height: 0 !important;
+            border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+
+.wa-live-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#25d366; margin-inline-start:6px; vertical-align:middle; }
+.wa-live-link { display:inline-block; margin-top:4px; font-size:0.8em; word-break:break-all; color:#027eb5; }
+.wa-live-summary { margin-top:4px; opacity:0.8; font-size:0.92em; }
+.wa-app-subtitle.is-offline { color:#d9534f; }
+.wa-msg--filtered { display:none; opacity:0.55; border:1px dashed #b0b8bd; }
+body.show-filtered .wa-msg--filtered { display:block; }
+.wa-live-tools { display:flex; gap:2px; align-items:center; }
+.wa-live-btn { border:0; background:transparent; cursor:pointer; color:#54656f; border-radius:50%; width:38px; height:38px;
+  display:inline-flex; align-items:center; justify-content:center; position:relative; font:inherit; text-decoration:none; }
+.wa-live-btn:hover { background:#e2e5e8; }
+.wa-live-btn.is-on { background:#d9fdd3; color:#008069; }
+.wa-live-btn svg { width:22px; height:22px; fill:currentColor; }
+.wa-live-count { position:absolute; top:0; inset-inline-end:-2px; background:#8696a0; color:#fff; font-size:10px; line-height:15px;
+  min-width:15px; border-radius:8px; padding:0 3px; }
+.wa-sidebar-header { padding-top: max(10px, env(safe-area-inset-top)); height: auto; min-height: 59px; }
+.wa-chat-header { padding-top: max(10px, env(safe-area-inset-top)); }
+#login { position:fixed; inset:0; background:#f0f2f5; display:flex; align-items:center; justify-content:center; z-index:100; padding:24px; }
+#login[hidden] { display:none; }
+.login-card { background:#fff; border-radius:16px; box-shadow:0 6px 24px rgba(11,20,26,.12); padding:32px 28px; width:100%; max-width:360px; text-align:center; }
+.login-logo { width:72px; height:72px; border-radius:18px; margin:0 auto 12px; display:block; }
+.login-card h1 { margin:0 0 4px; font-size:26px; color:#111b21; }
+.login-card p { margin:0 0 20px; color:#667781; }
+.login-card input[type=password] { width:100%; font-size:17px; padding:12px 14px; border:1px solid #d1d7db; border-radius:10px; outline:none; text-align:center; }
+.login-card input[type=password]:focus { border-color:#00a884; }
+.login-card label { display:flex; gap:8px; align-items:center; justify-content:center; margin:14px 0; color:#54656f; font-size:14px; }
+.login-card button { width:100%; background:#00a884; color:#fff; border:0; border-radius:10px; padding:12px; font-size:17px; cursor:pointer; }
+.login-card button:disabled { opacity:.6; }
+#login-err { min-height:20px; margin-top:12px; color:#d9534f; font-size:14px; }
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <form class="login-card" id="login-form" autocomplete="on">
+    <img class="login-logo" src="icon-192.png" alt="">
+    <h1>בהאזנה</h1>
+    <p>45 מניות במעקב</p>
+    <input type="text" name="username" value="bahazana" autocomplete="username" hidden>
+    <input type="password" id="login-pw" autocomplete="current-password" placeholder="סיסמה" required>
+    <label><input type="checkbox" id="login-remember" checked> לזכור אותי במכשיר הזה</label>
+    <button type="submit" id="login-btn">כניסה</button>
+    <div id="login-err"></div>
+  </form>
+</div>
+<main id="artifact-root"></main>
+<script>function initWaUI() {(function () {
+  var shell = document.getElementById("wa-shell");
+  var contactItems = Array.prototype.slice.call(document.querySelectorAll(".wa-contact-item"));
+  var threads = Array.prototype.slice.call(document.querySelectorAll(".wa-thread"));
+  var searchInput = document.getElementById("wa-search-input");
+  var filterButtons = Array.prototype.slice.call(document.querySelectorAll(".wa-pill"));
+  var peerTitle = document.getElementById("wa-active-name");
+  var peerStatus = document.getElementById("wa-active-status");
+  var peerAvatar = document.getElementById("wa-active-avatar");
+  var backBtn = document.getElementById("wa-back-btn");
+  var viewport = document.getElementById("wa-threads-viewport");
+
+  var activeFilter = "all";
+
+  function selectContact(item, openMobile) {
+    if (!item) return;
+    var ticker = item.getAttribute("data-ticker");
+    var name = item.getAttribute("data-name");
+    var status = item.getAttribute("data-status");
+    var avatarColor = item.getAttribute("data-color");
+
+    contactItems.forEach(function (el) {
+      el.classList.toggle("is-selected", el === item);
+    });
+
+    /* Clear unread badge on view, just like WhatsApp Web */
+    var badge = item.querySelector(".wa-unread-badge");
+    if (badge) {
+      badge.setAttribute("hidden", "hidden");
+      badge.style.display = "none";
+    }
+    item.classList.remove("has-unread");
+
+    threads.forEach(function (th) {
+      if (th.getAttribute("data-thread") === ticker) {
+        th.removeAttribute("hidden");
+      } else {
+        th.setAttribute("hidden", "hidden");
+      }
+    });
+
+    if (peerTitle) {
+      peerTitle.textContent = name + " (" + ticker + ")";
+    }
+    if (peerStatus) {
+      peerStatus.textContent = status || "";
+    }
+    if (peerAvatar) {
+      peerAvatar.textContent = ticker;
+      peerAvatar.className = "wa-avatar wa-avatar--" + (avatarColor || "green");
+    }
+
+    if (openMobile && shell) {
+      shell.classList.add("mobile-chat-open");
+    }
+
+    if (viewport) {
+      viewport.scrollTop = viewport.scrollHeight;
+    }
+  }
+
+  function applyFilters() {
+    var query = (searchInput ? searchInput.value : "").trim().toLowerCase();
+
+    contactItems.forEach(function (item) {
+      var ticker = (item.getAttribute("data-ticker") || "").toLowerCase();
+      var name = (item.getAttribute("data-name") || "").toLowerCase();
+      var category = item.getAttribute("data-cat") || "all";
+      var hasFresh = item.getAttribute("data-fresh") === "true";
+
+      var matchesSearch = !query || ticker.indexOf(query) !== -1 || name.indexOf(query) !== -1;
+      var matchesPill =
+        activeFilter === "all" ||
+        (activeFilter === "fresh" && hasFresh) ||
+        (activeFilter === "filings" && category.indexOf("filings") !== -1) ||
+        (activeFilter === "brokers" && category.indexOf("brokers") !== -1);
+
+      if (matchesSearch && matchesPill) {
+        item.removeAttribute("hidden");
+      } else {
+        item.setAttribute("hidden", "hidden");
+      }
+    });
+  }
+
+  contactItems.forEach(function (item) {
+    item.addEventListener("click", function () {
+      selectContact(item, true);
+    });
+    item.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        selectContact(item, true);
+      }
+    });
+  });
+
+  filterButtons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      activeFilter = btn.getAttribute("data-filter") || "all";
+      filterButtons.forEach(function (b) {
+        b.classList.toggle("is-active", b === btn);
+      });
+      applyFilters();
+    });
+  });
+
+  if (searchInput) {
+    searchInput.addEventListener("input", applyFilters);
+  }
+
+  if (backBtn && shell) {
+    backBtn.addEventListener("click", function () {
+      shell.classList.remove("mobile-chat-open");
+    });
+  }
+})();
+}</script>
+<script>
+(function () {
+  "use strict";
+  var KEY_STORE = "bahazana.key", SEEN_STORE = "bahazana.lastSeen";
+  var POLL_MS = 90000, STALE_MIN = 35;
+  var te = new TextEncoder(), td = new TextDecoder();
+  var key = null, lastId = 0, prevSeen = 0, firstLoad = true, newUnread = 0, filteredToday = 0;
+  var baseTitle = document.title, lastLiveDate = {}, meta = {};
+  var dateFmt = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "long", year: "numeric" });
+  var timeFmt = new Intl.DateTimeFormat("he-IL", { hour: "2-digit", minute: "2-digit" });
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+  function b64d(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+  function b64e(buf) { var s = "", u = new Uint8Array(buf); for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
+  function getJSON(u) {
+    return fetch(u + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status); return r.json();
+    });
+  }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+
+  function derive(pw) {
+    return getJSON("crypto.json").then(function (c) {
+      return crypto.subtle.importKey("raw", te.encode(pw), "PBKDF2", false, ["deriveKey"]).then(function (base) {
+        return crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64d(c.salt), iterations: c.iter, hash: "SHA-256" },
+          base, { name: "AES-GCM", length: 256 }, true, ["decrypt"]);
+      });
+    });
+  }
+  function dec(obj) {
+    return crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(obj.iv) }, key, b64d(obj.ct)).then(function (p) { return td.decode(p); });
+  }
+
+  /* ---------------- login ---------------- */
+  var login = document.getElementById("login"), form = document.getElementById("login-form");
+  var pwInput = document.getElementById("login-pw"), err = document.getElementById("login-err");
+  var remember = document.getElementById("login-remember"), btn = document.getElementById("login-btn");
+
+  function showLogin(msg) { login.hidden = false; err.textContent = msg || ""; btn.disabled = false; pwInput.focus(); }
+
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    btn.disabled = true; err.textContent = "פותח...";
+    derive(pwInput.value).then(function (k) {
+      key = k;
+      return unlock().then(function () {
+        if (remember.checked) crypto.subtle.exportKey("raw", k).then(function (raw) { store.set(KEY_STORE, b64e(raw)); });
+      });
+    }).catch(function (e) {
+      key = null;
+      showLogin(e && e.name === "OperationError" ? "סיסמה שגויה" : "לא ניתן לטעון: " + (e && e.message || e));
+    });
+  });
+
+  function unlock() {
+    return getJSON("app.enc").then(dec).then(function (html) {
+      document.getElementById("artifact-root").innerHTML = html;
+      login.hidden = true;
+      if (typeof initWaUI === "function") initWaUI();
+      prevSeen = parseInt(store.get(SEEN_STORE) || "0", 10) || 0;
+      setupToolbar();
+      poll();
+    });
+  }
+
+  var saved = store.get(KEY_STORE);
+  if (saved) {
+    crypto.subtle.importKey("raw", b64d(saved), { name: "AES-GCM" }, true, ["decrypt"]).then(function (k) {
+      key = k; return unlock();
+    }).catch(function () { store.del(KEY_STORE); key = null; showLogin(""); });
+  } else { showLogin(""); }
+
+  /* ---------------- toolbar ---------------- */
+  var subtitle, filterCount, scanLink;
+  function setupToolbar() {
+    subtitle = document.querySelector(".wa-app-subtitle");
+    var icons = document.querySelector(".wa-sidebar-header .wa-header-icons");
+    if (!icons) return;
+    icons.removeAttribute("aria-hidden"); icons.innerHTML = ""; icons.classList.add("wa-live-tools");
+
+    var fb = el("button", "wa-live-btn"); fb.type = "button"; fb.title = "הצגת ידיעות שה-AI סינן";
+    fb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></svg>';
+    filterCount = el("span", "wa-live-count", "0"); fb.appendChild(filterCount);
+    fb.addEventListener("click", function () {
+      var on = document.body.classList.toggle("show-filtered"); fb.classList.toggle("is-on", on);
+    });
+
+    scanLink = el("a", "wa-live-btn"); scanLink.title = "סריקה עכשיו (נפתח ב-GitHub)"; scanLink.target = "_blank"; scanLink.rel = "noopener";
+    scanLink.innerHTML = '<svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg>';
+    scanLink.style.display = "none";
+
+    var lo = el("button", "wa-live-btn"); lo.type = "button"; lo.title = "יציאה (שכחת הסיסמה במכשיר)";
+    lo.innerHTML = '<svg viewBox="0 0 24 24"><path d="M10 17l1.4-1.4-2.6-2.6H20v-2H8.8l2.6-2.6L10 7l-5 5zM4 5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8v-2H4z"/></svg>';
+    lo.addEventListener("click", function () {
+      if (!confirm("לצאת? בכניסה הבאה תתבקש הסיסמה.")) return;
+      store.del(KEY_STORE); location.reload();
+    });
+    icons.appendChild(fb); icons.appendChild(scanLink); icons.appendChild(lo);
+  }
+
+  function setStatus() {
+    if (!subtitle) return;
+    var parts = [], bad = false;
+    if (meta.last_run) {
+      var t = new Date(meta.last_run), ago = Math.round((Date.now() - t.getTime()) / 60000);
+      if (ago > STALE_MIN) { parts.push("הסריקה האחרונה לפני " + ago + " דק׳"); bad = true; }
+      else parts.push("סריקה אחרונה " + timeFmt.format(t));
+    } else { parts.push("ממתין לסריקה הראשונה"); }
+    parts.push(meta.ai_ok ? "סינון AI פעיל" : "AI לא פעיל");
+    if (filteredToday) parts.push("סוננו " + filteredToday);
+    subtitle.textContent = parts.join(" · ");
+    subtitle.title = "מודל: " + (meta.ai_label || "-");
+    subtitle.classList.toggle("is-offline", bad || !meta.ai_ok);
+    if (scanLink && meta.repo) { scanLink.href = "https://github.com/" + meta.repo + "/actions/workflows/listen.yml"; scanLink.style.display = ""; }
+  }
+
+  /* ---------------- messages ---------------- */
+  function selectedTicker() { var s = document.querySelector(".wa-contact-item.is-selected"); return s ? s.getAttribute("data-ticker") : null; }
+
+  function bumpContact(a, when, countUnread) {
+    var item = document.querySelector('.wa-contact-item[data-ticker="' + a.ticker + '"]');
+    if (!item) return;
+    var pv = item.querySelector(".wa-contact-preview"); if (pv) pv.textContent = a.headline;
+    var tm = item.querySelector(".wa-contact-time"); if (tm) tm.textContent = timeFmt.format(when);
+    item.setAttribute("data-fresh", "true");
+    var cat = item.getAttribute("data-cat") || "";
+    if (cat.indexOf("filings") === -1) item.setAttribute("data-cat", (cat + " filings").trim());
+    item.setAttribute("data-status", "עדכון אחרון " + timeFmt.format(when) + " · " + (a.category_he || a.source || ""));
+    if (countUnread && selectedTicker() !== a.ticker) {
+      item.classList.add("has-unread");
+      var badge = item.querySelector(".wa-unread-badge");
+      if (!badge) { badge = el("span", "wa-unread-badge", "0"); item.querySelector(".wa-contact-bottom").appendChild(badge); }
+      var hidden = badge.hasAttribute("hidden") || badge.style.display === "none";
+      badge.textContent = String((hidden ? 0 : (parseInt(badge.textContent, 10) || 0)) + 1);
+      badge.removeAttribute("hidden"); badge.style.display = "";
+      newUnread++;
+    }
+    var list = item.parentNode;
+    if (list && list.firstElementChild !== item) list.insertBefore(item, list.firstElementChild);
+  }
+
+  function addMessage(a) {
+    var thread = document.querySelector('.wa-thread[data-thread="' + a.ticker + '"]');
+    if (!thread) return;
+    var keep = a.ai_keep === null || a.ai_keep === undefined || a.ai_keep === 1;
+    var when = new Date(a.created_at), day = dateFmt.format(when);
+    if (!keep && when.toDateString() === new Date().toDateString()) filteredToday++;
+    if (keep) {
+      var empty = thread.querySelector(".wa-encryption-chip");
+      if (empty && /אין עדכונים עדיין/.test(empty.textContent)) empty.remove();
+      if (lastLiveDate[a.ticker] !== day) { thread.appendChild(el("div", "wa-date-chip", "עדכונים חיים · " + day)); lastLiveDate[a.ticker] = day; }
+    }
+    var art = el("article", "wa-msg wa-msg--in wa-msg--live" + (keep ? "" : " wa-msg--filtered"));
+    var sender = el("div", "wa-msg-sender" + (a.kind === "sec" ? " wa-msg-sender--filing" : ""));
+    var name = el("span", null, a.kind === "sec" ? "דיווח SEC" : (a.source || "חדשות"));
+    if (keep) name.appendChild(el("span", "wa-live-dot"));
+    sender.appendChild(name);
+    var tag = a.category_he || (a.kind === "sec" ? "SEC EDGAR" : "חדשות");
+    if (a.ai_score) tag += " · " + a.ai_score + "/5";
+    if (!keep) tag = "סונן · " + tag;
+    sender.appendChild(el("span", "wa-msg-tag", tag));
+    art.appendChild(sender);
+    art.appendChild(el("p", "wa-msg-text", a.headline));
+    if (a.summary) art.appendChild(el("div", "wa-msg-text wa-live-summary", a.summary));
+    if (a.url && /^https?:\/\//i.test(a.url)) {
+      var ln = el("a", "wa-live-link", "פתיחת המקור ↗"); ln.href = a.url; ln.target = "_blank"; ln.rel = "noopener noreferrer"; art.appendChild(ln);
+    }
+    var m = el("div", "wa-msg-meta"); m.appendChild(el("span", null, timeFmt.format(when))); art.appendChild(m);
+    thread.appendChild(art);
+    if (!keep) { if (filterCount) filterCount.textContent = String(parseInt(filterCount.textContent, 10) + 1); return; }
+    bumpContact(a, when, a.id > prevSeen);
+    if (!thread.hasAttribute("hidden")) { var vp = document.getElementById("wa-threads-viewport"); if (vp) vp.scrollTop = vp.scrollHeight; }
+  }
+
+  document.addEventListener("click", function (ev) {
+    if (ev.target.closest && ev.target.closest(".wa-contact-item")) { newUnread = 0; document.title = baseTitle; }
+  });
+
+  function poll() {
+    getJSON("alerts.enc").then(dec).then(function (txt) {
+      var d = JSON.parse(txt);
+      meta = d.meta || {};
+      (d.alerts || []).forEach(function (a) { if (a.id > lastId) { addMessage(a); lastId = a.id; } });
+      store.set(SEEN_STORE, String(lastId));
+      firstLoad = false;
+      document.title = newUnread > 0 ? "(" + newUnread + ") " + baseTitle : baseTitle;
+      setStatus();
+    }).catch(function (e) {
+      if (String(e && e.message).indexOf("404") !== -1) { meta = {}; setStatus(); }
+      else if (subtitle) { subtitle.textContent = "לא ניתן לטעון עדכונים · ננסה שוב"; subtitle.classList.add("is-offline"); }
+    }).finally(function () { setTimeout(poll, POLL_MS); });
+  }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && key) poll(); });
+})();
+</script>
+</body>
+</html>
