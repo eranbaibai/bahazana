@@ -1,0 +1,81 @@
+name: listen
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: listen
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: One-time tidy (move uploaded files to the root)
+        if: hashFiles('bahazana-github/bahazana/listener/listen.py') != ''
+        run: |
+          git config user.name "bahazana-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git mv bahazana-github/bahazana/README.md bahazana-github/bahazana/listener bahazana-github/bahazana/site bahazana-github/bahazana/tools .
+          git rm -q --ignore-unmatch bahazana-github.zip
+          rm -rf bahazana-github
+          touch site/.nojekyll
+          printf 'prev/\nout/\n__pycache__/\n*.pyc\n' > .gitignore
+          git add -A
+          git commit -q -m "Move files to the repository root"
+          git push -q
+
+      - name: Load the published site (history + seen state)
+        uses: actions/checkout@v4
+        continue-on-error: true
+        with:
+          ref: gh-pages
+          path: prev
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -q -r listener/requirements.txt
+
+      - name: Scan, filter, encrypt
+        env:
+          DESK_PASSWORD: ${{ secrets.DESK_PASSWORD }}
+          AI_API_KEY: ${{ secrets.AI_API_KEY }}
+          AI_BASE_URL: ${{ vars.AI_BASE_URL }}
+          AI_MODEL: ${{ vars.AI_MODEL }}
+          AI_MIN_SCORE: ${{ vars.AI_MIN_SCORE }}
+          FINNHUB_API_KEY: ${{ secrets.FINNHUB_API_KEY }}
+          SEC_USER_AGENT: ${{ vars.SEC_USER_AGENT }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          PAGES_CNAME: ${{ vars.PAGES_CNAME }}
+        run: python listener/listen.py --prev prev --out out
+
+      - name: Publish to gh-pages
+        run: |
+          cd out
+          touch .nojekyll
+          git init -q -b gh-pages
+          git config user.name "bahazana-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "scan $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages
+
+      - name: Keep the schedule alive
+        run: |
+          last=$(git log -1 --format=%ct)
+          if [ $(( $(date +%s) - last )) -gt 4320000 ]; then
+            git config user.name "bahazana-bot"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit --allow-empty -q -m "keepalive"
+            git push -q
+          fi
