@@ -601,6 +601,9 @@ body { background: #f0f2f5; }
 .wa-live-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#25d366; margin-inline-start:6px; vertical-align:middle; }
 .wa-live-link { display:inline-block; margin-top:4px; font-size:0.8em; word-break:break-all; color:#027eb5; }
 .wa-live-summary { margin-top:4px; opacity:0.8; font-size:0.92em; }
+.wa-live-title { font-weight:600; }
+.wa-live-why { margin-top:4px; color:#3b4a54; }
+.wa-live-en { margin-top:6px; font-size:0.8em; color:#8696a0; text-align:left; unicode-bidi:plaintext; }
 .wa-app-subtitle.is-offline { color:#d9534f; }
 .wa-msg--filtered { display:none; opacity:0.55; border:1px dashed #b0b8bd; }
 body.show-filtered .wa-msg--filtered { display:block; }
@@ -872,6 +875,7 @@ body.show-filtered .wa-msg--filtered { display:block; }
       else parts.push("סריקה אחרונה " + timeFmt.format(t));
     } else { parts.push("ממתין לסריקה הראשונה"); }
     parts.push(meta.ai_ok ? "סינון AI פעיל" : "AI לא פעיל");
+    if (meta.waiting_for_ai) parts.push(meta.waiting_for_ai + " ממתינות לדירוג");
     if (filteredToday) parts.push("סוננו " + filteredToday);
     subtitle.textContent = parts.join(" · ");
     subtitle.title = "מודל: " + (meta.ai_label || "-");
@@ -885,7 +889,7 @@ body.show-filtered .wa-msg--filtered { display:block; }
   function bumpContact(a, when, countUnread) {
     var item = document.querySelector('.wa-contact-item[data-ticker="' + a.ticker + '"]');
     if (!item) return;
-    var pv = item.querySelector(".wa-contact-preview"); if (pv) pv.textContent = a.headline;
+    var pv = item.querySelector(".wa-contact-preview"); if (pv) pv.textContent = a.he || a.headline;
     var tm = item.querySelector(".wa-contact-time"); if (tm) tm.textContent = timeFmt.format(when);
     item.setAttribute("data-fresh", "true");
     var cat = item.getAttribute("data-cat") || "";
@@ -925,8 +929,10 @@ body.show-filtered .wa-msg--filtered { display:block; }
     if (!keep) tag = "סונן · " + tag;
     sender.appendChild(el("span", "wa-msg-tag", tag));
     art.appendChild(sender);
-    art.appendChild(el("p", "wa-msg-text", a.headline));
-    if (a.summary) art.appendChild(el("div", "wa-msg-text wa-live-summary", a.summary));
+    art.appendChild(el("p", "wa-msg-text wa-live-title", a.he || a.headline));
+    if (a.why) art.appendChild(el("div", "wa-msg-text wa-live-why", a.why));
+    if (a.he && a.kind !== "sec") { var en = el("div", "wa-live-en", a.headline); en.dir = "ltr"; art.appendChild(en); }
+    else if (a.summary && !/^פורסם:/.test(a.summary)) art.appendChild(el("div", "wa-msg-text wa-live-summary", a.summary));
     if (a.url && /^https?:\/\//i.test(a.url)) {
       var ln = el("a", "wa-live-link", "פתיחת המקור ↗"); ln.href = a.url; ln.target = "_blank"; ln.rel = "noopener noreferrer"; art.appendChild(ln);
     }
