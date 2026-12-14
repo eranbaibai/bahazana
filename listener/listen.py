@@ -99,6 +99,10 @@ AI_BASE_URL = env("AI_BASE_URL", "https://generativelanguage.googleapis.com/v1be
 AI_MODEL = env("AI_MODEL", "gemini-flash-lite-latest")
 AI_MIN_SCORE = int(env("AI_MIN_SCORE", "4"))
 PENDING_HOURS = 6  # news the AI could not rate yet waits this long for a retry, then is dropped
+PAUSED_PENDING_HOURS = 30  # while the daily AI quota is used up, news waits for the next quota day
+MAX_AI_CALLS_PER_RUN = 6  # at most ~60 items rated per scan; the rest wait for the next scan
+QUOTA_RESET_UTC_HOUR = 8  # Gemini daily quotas reset at midnight Pacific time (08:00 UTC in winter)
+AI_STATE = {"daily_quota": False, "rate_limited": False, "calls": 0}
 SEC_HEADERS = {
     "User-Agent": env("SEC_USER_AGENT", "Bahazana Watchlist/1.0 (contact@example.com)"),
     "Accept-Encoding": "gzip, deflate",
@@ -135,7 +139,7 @@ score:
  4 = notable new fact: rating or price-target change by a major bank, significant product launch, strategic partnership, buyback or dividend change, large layoffs, major customer won or lost.
  3 = context only: industry news that clearly affects the company, an executive interview with some new information.
  2 = low value: share-price moves or streaks without a new cause ("shares rise 3%", "why X stock is up today", "outpaced the market"), technical analysis, quote or data pages, rankings and comparisons, valuation opinion, previews, explainers, sponsorship, sports or entertainment content, the company appearing in a list.
- 1 = noise or not about this company: clickbait, "should you buy", "can X rally 50%", price predictions, promotional text, a different entity with the same name, a passing mention (e.g. a bank named only as lender to another firm, a company only named through an employee).
+ 1 = noise or not about this company: clickbait, "should you buy", "can X rally 50%", price predictions, promotional text, a different entity with the same name, a passing mention (e.g. a bank named only as lender to another firm, or only as the analyst rating ANOTHER company; a company only named through an employee or former executive).
 duplicate: true if it is the same event as a RECENT headline or as an earlier item in this list.
 he: only when score >= {MIN} and not duplicate - a short natural Hebrew headline (up to ~14 words); keep company names and tickers in English; numbers as digits. Otherwise "".
 why: only when score >= {MIN} and not duplicate - one short Hebrew sentence: why this matters for the stock. Otherwise "".
@@ -292,7 +296,10 @@ def _parse_json(text: str) -> Optional[dict]:
 def ai_call(user_msg: str, system: str = "") -> Optional[dict]:
     body = {"model": AI_MODEL, "temperature": 0, "response_format": {"type": "json_object"},
             "messages": [{"role": "system", "content": system or SYSTEM_PROMPT}, {"role": "user", "content": user_msg}]}
+    if AI_STATE["daily_quota"] or AI_STATE["rate_limited"]:
+        return None  # brake: do not keep knocking once the provider said no
     for attempt in range(3):
+        AI_STATE["calls"] += 1
         try:
             r = requests.post(f"{AI_BASE_URL}/chat/completions", timeout=90,
                               headers={"Authorization": f"Bearer {AI_API_KEY}"}, json=body)
@@ -301,9 +308,18 @@ def ai_call(user_msg: str, system: str = "") -> Optional[dict]:
             time.sleep(5)
             continue
         if r.status_code == 429:
-            print("AI: rate limited, waiting")
-            time.sleep(30 * (attempt + 1))
-            continue
+            text = r.text.lower()
+            if "perday" in text or "per day" in text or "daily" in text or "requests_per_day" in text:
+                print("AI: daily quota used up - pausing AI until the quota resets")
+                AI_STATE["daily_quota"] = True
+                return None
+            if attempt == 0:
+                print("AI: per-minute limit, waiting once")
+                time.sleep(40)
+                continue
+            print("AI: still limited - stopping AI for this scan")
+            AI_STATE["rate_limited"] = True
+            return None
         if r.status_code == 400 and "response_format" in body:
             body.pop("response_format")  # some providers do not support JSON mode
             continue
@@ -318,7 +334,7 @@ def ai_call(user_msg: str, system: str = "") -> Optional[dict]:
     return None
 
 
-def classify(items: List[dict], recent: Dict[str, List[str]]) -> tuple:
+def classify(items: List[dict], recent: Dict[str, List[str]], paused: bool = False) -> tuple:
     """Rates every item. Returns (stats, unrated) - unrated news waits for the next scan."""
     pending, unrated = [], []
     for it in items:
@@ -337,10 +353,15 @@ def classify(items: List[dict], recent: Dict[str, List[str]]) -> tuple:
 
     if not AI_API_KEY:
         return {"ai_ok": False, "ai_label": "ללא מפתח AI"}, pending
+    if paused:
+        return {"ai_ok": False, "ai_label": "מכסת AI נוצלה"}, pending
 
     ok_any, failed, size = False, 0, 10
     for start in range(0, len(pending), size):
         chunk = pending[start:start + size]
+        if AI_STATE["daily_quota"] or AI_STATE["rate_limited"] or start // size >= MAX_AI_CALLS_PER_RUN:
+            unrated.extend(chunk)  # brake / per-scan cap: the rest waits for the next scan
+            continue
         tickers = sorted({it["ticker"] for it in chunk})
         lines = [f"[{n}] Company: {WATCHLIST[it['ticker']]['name']} ({it['ticker']}) | Headline: {it['headline']} | Source: {it['source']}"
                  for n, it in enumerate(chunk)]
@@ -383,9 +404,11 @@ def classify(items: List[dict], recent: Dict[str, List[str]]) -> tuple:
                 it["why"] = why[:300]
             if keep:  # new kept headlines count as "recent" for duplicates later in this scan
                 recent.setdefault(it["ticker"], []).insert(0, it["headline"])
-        if start + size < len(pending):
+        if start + size < len(pending) and not (AI_STATE["daily_quota"] or AI_STATE["rate_limited"]):
             time.sleep(15)  # free tiers allow only a few requests per minute
     label = AI_MODEL if (ok_any or not pending) else f"{AI_MODEL} · לא הגיב"
+    if AI_STATE["daily_quota"]:
+        label = "מכסת AI נוצלה"
     return {"ai_ok": ok_any or not pending, "ai_label": label, "ai_failed_chunks": failed}, unrated
 
 
@@ -394,7 +417,7 @@ For each numbered item return {"results":[{"i":<n>,"he":"<short natural Hebrew h
 Return JSON only."""
 
 
-def translate_missing(alerts: List[dict], limit: int = 20) -> int:
+def translate_missing(alerts: List[dict], limit: int = 40) -> int:
     """Adds Hebrew to already-delivered news that predates the Hebrew feature (a few per scan)."""
     todo = [a for a in alerts if a.get("kind") == "news" and a.get("ai_keep", 1) and not a.get("he")][-limit:]
     if not todo or not AI_API_KEY:
@@ -488,13 +511,25 @@ def main() -> None:
                 if score < min(AI_MIN_SCORE, 4):
                     a["ai_keep"] = 0
 
-    pend_cut = (datetime.now(timezone.utc) - timedelta(hours=PENDING_HOURS)).isoformat()
+    now_dt = datetime.now(timezone.utc)
+    paused_until = prev_meta.get("ai_paused_until") or ""
+    paused = bool(paused_until) and now_dt.isoformat() < paused_until
+    hold_hours = PAUSED_PENDING_HOURS if (paused or paused_until) else PENDING_HOURS
+    pend_cut = (now_dt - timedelta(hours=hold_hours)).isoformat()
     retry = [p for p in prev_pending if p.get("first_seen", "") >= pend_cut]
     dropped = len(prev_pending) - len(retry)
-    ai_stats, unrated = classify(retry + scan.items, recent)
+    ai_stats, unrated = classify(retry + scan.items, recent, paused=paused)
+    if AI_STATE["daily_quota"]:
+        reset = now_dt.replace(hour=QUOTA_RESET_UTC_HOUR, minute=15, second=0, microsecond=0)
+        if reset <= now_dt:
+            reset += timedelta(days=1)
+        paused_until = reset.isoformat()
+    elif not paused:
+        paused_until = ""
+    unrated = unrated[-600:]
     rated = [it for it in retry + scan.items if it not in unrated]
     translated = 0
-    if ai_stats.get("ai_ok"):
+    if ai_stats.get("ai_ok") and not paused_until and not AI_STATE["rate_limited"] and AI_STATE["calls"] < MAX_AI_CALLS_PER_RUN + 2:
         time.sleep(5)
         translated = translate_missing(alerts)
 
@@ -516,7 +551,8 @@ def main() -> None:
     meta = {
         "last_run": now, "repo": os.environ.get("GITHUB_REPOSITORY", ""),
         "runs": int(prev_meta.get("runs", 0)) + 1, "source_errors": scan.errors,
-        "scan_seconds": round(time.time() - t0), "waiting_for_ai": len(unrated), "translated_old": translated, "dropped_unrated": dropped, **ai_stats,
+        "scan_seconds": round(time.time() - t0), "waiting_for_ai": len(unrated), "translated_old": translated,
+        "ai_paused_until": paused_until or None, "ai_calls": AI_STATE["calls"], "dropped_unrated": dropped, **ai_stats,
     }
 
     # webhook (only what passed the filter; skipped on the very first run to avoid a flood)
