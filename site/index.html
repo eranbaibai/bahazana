@@ -607,6 +607,17 @@ body { background: #f0f2f5; }
 .wa-app-subtitle.is-offline { color:#d9534f; }
 .wa-msg--filtered { display:none; opacity:0.55; border:1px dashed #b0b8bd; }
 body.show-filtered .wa-msg--filtered { display:block; }
+.wa-fpanel { position:fixed; bottom:0; z-index:50; overflow-y:auto; background:#f0f2f5; border-top:1px solid #d1d7db; }
+.wa-fpanel[hidden] { display:none; }
+.wa-fpanel-head { position:sticky; top:0; display:flex; justify-content:space-between; align-items:center; gap:8px;
+  padding:10px 14px; background:#fff; color:#54656f; font-size:13px; border-bottom:1px solid #e9edef; }
+.wa-fpanel-back { border:0; background:#008069; color:#fff; border-radius:14px; padding:4px 12px; font-size:13px; cursor:pointer; }
+.wa-fpanel-empty { padding:24px; text-align:center; color:#8696a0; }
+.wa-frow { margin:8px 10px; padding:8px 10px; background:#fff; border:1px dashed #b0b8bd; border-radius:8px; opacity:0.85; }
+.wa-frow-top { display:flex; gap:8px; align-items:center; font-size:12px; color:#8696a0; }
+.wa-frow-tic { font-weight:700; color:#008069; }
+.wa-frow-tag { flex:1; }
+.wa-frow-title { margin-top:4px; font-size:14px; color:#3b4a54; unicode-bidi:plaintext; }
 .wa-live-tools { display:flex; gap:2px; align-items:center; }
 .wa-live-btn { border:0; background:transparent; cursor:pointer; color:#54656f; border-radius:50%; width:38px; height:38px;
   display:inline-flex; align-items:center; justify-content:center; position:relative; font:inherit; text-decoration:none; }
@@ -770,6 +781,7 @@ body.show-filtered .wa-msg--filtered { display:block; }
   var POLL_MS = 90000, STALE_MIN = 35;
   var te = new TextEncoder(), td = new TextDecoder();
   var key = null, lastId = 0, prevSeen = 0, firstLoad = true, newUnread = 0, filteredToday = 0;
+  var filteredItems = [], filterPanel = null;
   var baseTitle = document.title, lastLiveDate = {}, meta = {};
   var dateFmt = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "long", year: "numeric" });
   var timeFmt = new Intl.DateTimeFormat("he-IL", { hour: "2-digit", minute: "2-digit" });
@@ -851,6 +863,7 @@ body.show-filtered .wa-msg--filtered { display:block; }
     filterCount = el("span", "wa-live-count", "0"); fb.appendChild(filterCount);
     fb.addEventListener("click", function () {
       var on = document.body.classList.toggle("show-filtered"); fb.classList.toggle("is-on", on);
+      if (on) openFilterPanel(); else closeFilterPanel();
     });
 
     scanLink = el("a", "wa-live-btn"); scanLink.title = "סריקה עכשיו (נפתח ב-GitHub)"; scanLink.target = "_blank"; scanLink.rel = "noopener";
@@ -883,6 +896,57 @@ body.show-filtered .wa-msg--filtered { display:block; }
     subtitle.title = "מודל: " + (meta.ai_label || "-");
     subtitle.classList.toggle("is-offline", bad || !meta.ai_ok);
     if (scanLink && meta.repo) { scanLink.href = "https://github.com/" + meta.repo + "/actions/workflows/listen.yml"; scanLink.style.display = ""; }
+  }
+
+  /* ---------------- filtered panel ---------------- */
+  function openFilterPanel() {
+    if (!filterPanel) {
+      filterPanel = el("div", "wa-fpanel");
+      document.body.appendChild(filterPanel);
+      window.addEventListener("resize", placeFilterPanel);
+    }
+    filterPanel.hidden = false;
+    placeFilterPanel();
+    renderFilterPanel();
+  }
+  function closeFilterPanel() { if (filterPanel) filterPanel.hidden = true; }
+  function placeFilterPanel() {
+    if (!filterPanel) return;
+    var head = document.querySelector(".wa-sidebar-header"), side = document.querySelector(".wa-sidebar") || head;
+    var hr = head ? head.getBoundingClientRect() : { bottom: 64 };
+    var sr = side ? side.getBoundingClientRect() : { left: 0, width: window.innerWidth };
+    filterPanel.style.top = Math.max(0, hr.bottom) + "px";
+    filterPanel.style.left = Math.max(0, sr.left) + "px";
+    filterPanel.style.width = (sr.width || window.innerWidth) + "px";
+  }
+  function renderFilterPanel() {
+    if (!filterPanel) return;
+    filterPanel.innerHTML = "";
+    var items = filteredItems.slice(-200).reverse();
+    var head = el("div", "wa-fpanel-head", "ידיעות שסוננו · " + filteredItems.length + " בסך הכול, מוצגות האחרונות");
+    var back = el("button", "wa-fpanel-back", "חזרה"); back.type = "button";
+    back.addEventListener("click", function () {
+      document.body.classList.remove("show-filtered");
+      var b = document.querySelector(".wa-live-btn.is-on"); if (b) b.classList.remove("is-on");
+      closeFilterPanel();
+    });
+    head.appendChild(back);
+    filterPanel.appendChild(head);
+    if (!items.length) { filterPanel.appendChild(el("div", "wa-fpanel-empty", "אין ידיעות מסוננות")); return; }
+    items.forEach(function (a) {
+      var row = el("div", "wa-frow");
+      var top = el("div", "wa-frow-top");
+      top.appendChild(el("span", "wa-frow-tic", a.ticker || ""));
+      var tag = "סונן · " + (a.category_he || a.ai_category || "") + (a.ai_score ? " · " + a.ai_score + "/5" : "");
+      top.appendChild(el("span", "wa-frow-tag", tag));
+      top.appendChild(el("span", "wa-frow-time", timeFmt.format(new Date(a.created_at))));
+      row.appendChild(top);
+      var t = el("div", "wa-frow-title", a.headline || a.he || ""); t.dir = "auto"; row.appendChild(t);
+      if (a.url && /^https?:\/\//i.test(a.url)) {
+        var ln = el("a", "wa-live-link", "פתיחת המקור ↗"); ln.href = a.url; ln.target = "_blank"; ln.rel = "noopener noreferrer"; row.appendChild(ln);
+      }
+      filterPanel.appendChild(row);
+    });
   }
 
   /* ---------------- messages ---------------- */
@@ -940,7 +1004,12 @@ body.show-filtered .wa-msg--filtered { display:block; }
     }
     var m = el("div", "wa-msg-meta"); m.appendChild(el("span", null, timeFmt.format(when))); art.appendChild(m);
     thread.appendChild(art);
-    if (!keep) { if (filterCount) filterCount.textContent = String(parseInt(filterCount.textContent, 10) + 1); return; }
+    if (!keep) {
+      if (filterCount) filterCount.textContent = String(parseInt(filterCount.textContent, 10) + 1);
+      filteredItems.push(a);
+      if (filterPanel && !filterPanel.hidden) renderFilterPanel();
+      return;
+    }
     bumpContact(a, when, a.id > prevSeen);
     if (!thread.hasAttribute("hidden")) { var vp = document.getElementById("wa-threads-viewport"); if (vp) vp.scrollTop = vp.scrollHeight; }
   }
