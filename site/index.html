@@ -874,7 +874,9 @@ body.show-filtered .wa-msg--filtered { display:block; }
       if (ago > STALE_MIN) { parts.push("הסריקה האחרונה לפני " + ago + " דק׳"); bad = true; }
       else parts.push("סריקה אחרונה " + timeFmt.format(t));
     } else { parts.push("ממתין לסריקה הראשונה"); }
-    parts.push(meta.ai_ok ? "סינון AI פעיל" : "AI לא פעיל");
+    var pausedTo = meta.ai_paused_until ? new Date(meta.ai_paused_until) : null;
+    if (pausedTo && pausedTo.getTime() > Date.now()) { parts.push("מכסת AI נוצלה · חוזר ב-" + timeFmt.format(pausedTo)); bad = true; }
+    else parts.push(meta.ai_ok ? "סינון AI פעיל" : "AI לא פעיל");
     if (meta.waiting_for_ai) parts.push(meta.waiting_for_ai + " ממתינות לדירוג");
     if (filteredToday) parts.push("סוננו " + filteredToday);
     subtitle.textContent = parts.join(" · ");
