@@ -135,11 +135,16 @@ Return JSON only:
 {"results":[{"i":<n>,"about_company":true|false,"score":1-5,"category":"<earnings|guidance|m&a|analyst|regulatory|legal|security|product|partnership|management|capital|index|sector|market_chatter|other>","duplicate":true|false,"he":"...","why":"..."}]}
 
 score:
- 5 = market-moving new facts about the company: reported results or sales figures, guidance change, M&A or a major asset deal, major contract or order, government/regulatory/legal action, CEO/CFO change, big fine or lawsuit, breach or exploited flaw in its own products, major investment decision, index inclusion.
+ 5 = market-moving new facts about the company: reported results or sales figures, guidance change, M&A or a major asset deal, major contract or order, government/regulatory/legal action, CEO or CFO change, big fine or lawsuit, breach or exploited flaw in its own products, major investment decision, index inclusion.
  4 = notable new fact: rating or price-target change by a major bank, significant product launch, strategic partnership, buyback or dividend change, large layoffs, major customer won or lost.
  3 = context only: industry news that clearly affects the company, an executive interview with some new information.
  2 = low value: share-price moves or streaks without a new cause ("shares rise 3%", "why X stock is up today", "outpaced the market"), technical analysis, quote or data pages, rankings and comparisons, valuation opinion, previews, explainers, sponsorship, sports or entertainment content, the company appearing in a list.
  1 = noise or not about this company: clickbait, "should you buy", "can X rally 50%", price predictions, promotional text, a different entity with the same name, a passing mention (e.g. a bank named only as lender to another firm, or only as the analyst rating ANOTHER company; a company only named through an employee or former executive).
+management and personnel items are graded by seniority and signal, never by the word "appoints":
+ 5 = the CEO, CFO or chairman is appointed, resigns or is removed; any abrupt or unexplained exit of a top executive; an exit tied to an investigation, a restatement or a disagreement over accounting or strategy.
+ 4 = the head of a major reported business segment is appointed or leaves; a senior hire taken directly from a direct competitor into a strategic role; a newly created senior role that signals a change of direction.
+ 2 = every other personnel item, however it is phrased: VP-level and divisional appointments, country or regional managers, sales, marketing, HR and partner roles, board committee seats, promotions, advisers, obituaries.
+ If the headline does not make clear that the role is one of those listed under 5 or 4, score it 2.
 duplicate: true if it is the same event as a RECENT headline or as an earlier item in this list.
 he: only when score >= {MIN} and not duplicate - a short natural Hebrew headline (up to ~14 words); keep company names and tickers in English; numbers as digits. Otherwise "".
 why: only when score >= {MIN} and not duplicate - one short Hebrew sentence: why this matters for the stock. Otherwise "".
