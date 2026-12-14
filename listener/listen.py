@@ -125,10 +125,26 @@ JUNK_PATTERNS = [
     r"\bstocks? to watch\b", r"\bmillionaire\b", r"\bbuy and hold forever\b", r"\bunstoppable\b",
     r"\b(\d+|two|three|four|five) reasons to\b", r"\bdividend stocks? to\b",
 ]
-JUNK_SOURCES = ["motley fool", "fool.com", "zacks", "investorplace", "247wallst", "24/7 wall st", "coincodex"]
+# Page types that never carry company news. Each rule names a kind of page, never a topic: a data page is
+# recognised only when it lists two statements together, so a real story about one statement still reaches the AI.
+JUNK_PATTERNS += [
+    r"income statement.{0,25}balance sheet", r"balance sheet.{0,25}cash flow",
+    r"\bvaluation measures\b", r"\bfinancial statistics\b", r"\bkey statistics\b",
+    r"stock price, news, quote", r"quote & history", r"\bhistorical data\b",
+    r"\bprediction market\b", r"\btokenized stock\b", r"\bprice at \d+\s*(am|pm)\b",
+    r"\bprice on \w+ \d+, \d{4}\b", r"\bto usd live price\b",
+    r"\bhow far can\b", r"\bhow high can\b", r"\bstock a buy now\b", r"\bworth buying\b",
+    r"\bgood investment\b", r"\bwill .{1,40} be paying a dividend\b", r"\bin 5 years\?", r"\bby 2030\?",
+    r"\bwhat's next for\b",
+    r"\b(eur|usd|gbp|chf) ?\d+[.,]\d+, (up|down) \d", r"\bvs xetra\b", r"\b52[- ]week (high|low)\b",
+    r"\bmoving average\b", r"\baverage price target of\b",
+]
+JUNK_SOURCES = ["motley fool", "fool.com", "zacks", "investorplace", "247wallst", "24/7 wall st", "coincodex",
+                "trefis", "robinhood", "tipranks"]
 
 SYSTEM_PROMPT = """You are the news filter for a professional institutional equity investor who follows 45 large-cap stocks.
 Only genuinely valuable, company-specific NEW information may reach the investor. When in doubt, reject.
+Repeating a story he was already told is the worst outcome of all: a miss costs him one headline, a repeat costs him trust.
 
 You get numbered headlines, each tagged with the company it was found for, and RECENT headlines already delivered per company.
 Return JSON only:
@@ -145,7 +161,7 @@ management and personnel items are graded by seniority and signal, never by the 
  4 = the head of a major reported business segment is appointed or leaves; a senior hire taken directly from a direct competitor into a strategic role; a newly created senior role that signals a change of direction.
  2 = every other personnel item, however it is phrased: VP-level and divisional appointments, country or regional managers, sales, marketing, HR and partner roles, board committee seats, promotions, advisers, obituaries.
  If the headline does not make clear that the role is one of those listed under 5 or 4, score it 2.
-duplicate: true if it is the same event as a RECENT headline or as an earlier item in this list.
+duplicate: judge by EVENT, not by wording. Set true whenever the item reports an event that a RECENT headline, or an earlier item in this list, already reported - even when the outlet, the angle or the wording differ, even when it adds a price tag, a figure, a quote, a reaction, an analyst's take or any further detail, and even when it is the fuller and better account. The investor has already been told; telling him again is worth nothing and is the single thing he complains about. Set false only when the new item changes the OUTCOME of that event - it was cancelled, reversed, blocked, repriced, re-awarded or settled - or when it is a plainly separate event.
 he: only when score >= {MIN} and not duplicate - a short natural Hebrew headline (up to ~14 words); keep company names and tickers in English; numbers as digits. Otherwise "".
 why: only when score >= {MIN} and not duplicate - one short Hebrew sentence: why this matters for the stock. Otherwise "".
 Return JSON only.""".replace("{MIN}", str(AI_MIN_SCORE))
@@ -288,6 +304,52 @@ def _norm(t: str) -> str:
     return re.sub(r"[^a-z0-9 ]", "", t.lower()).strip()
 
 
+STOPWORDS = {
+    "the", "a", "an", "and", "or", "of", "to", "in", "on", "for", "with", "by", "at", "from", "as",
+    "is", "are", "was", "were", "be", "its", "it", "his", "her", "their", "this", "that", "these",
+    "after", "over", "amid", "into", "new", "now", "more", "than", "but", "not", "has", "have",
+    "say", "said", "report", "reported", "stock", "stocks", "share", "shares", "inc", "corp", "plc",
+    "ltd", "nyse", "nasdaq", "update", "updated", "exclusive", "breaking", "news", "com",
+}
+
+
+def _words(title: str, drop: set = frozenset()) -> set:
+    """Content words of a headline, lightly stemmed, without the company's own name."""
+    title = re.sub(r"\s+-\s+[^-]{2,60}$", "", title or "")
+    out = set()
+    for w in re.findall(r"[a-z0-9]+", title.lower()):
+        if len(w) > 4 and w.endswith("s") and not w.endswith("ss"):
+            w = w[:-1]
+        if len(w) < 3 or w in STOPWORDS or w in drop:
+            continue
+        out.add(w)
+    return out
+
+
+def _near_dup(headline: str, others: List[str], company: str = "", thresh: float = 0.5) -> bool:
+    """True when the headline retells one of `others`. Ignores the company name, which every
+    headline for that ticker repeats, so only the words describing the event are compared."""
+    drop = _words(company) | {"group", "holding", "technologies", "energie", "platform"}
+    a = _words(headline, drop)
+    if len(a) < 3:
+        return False
+    for h in others:
+        b = _words(h, drop)
+        if len(b) < 3:
+            continue
+        if len(a & b) / min(len(a), len(b)) >= thresh:
+            return True
+    return False
+
+
+def _junk_source(it: dict) -> bool:
+    """Publisher check on the publisher only (the source field and the " - Publisher" ending of the headline),
+    never on the headline text: "Robinhood" is also a company on the watchlist."""
+    m = re.search(r"\s-\s([^-]{2,60})$", it.get("headline") or "")
+    pub = f"{it.get('source') or ''} {m.group(1) if m else ''}".lower()
+    return any(s in pub for s in JUNK_SOURCES)
+
+
 def _parse_json(text: str) -> Optional[dict]:
     m = re.search(r"\{.*\}", text or "", re.S)
     if not m:
@@ -348,10 +410,12 @@ def classify(items: List[dict], recent: Dict[str, List[str]], paused: bool = Fal
             it.update(ai_score=score, ai_category="filing", ai_keep=1 if score >= min(AI_MIN_SCORE, 4) else 0)
             continue
         low = f"{it['headline']} {it['source']}".lower()
-        if any(re.search(p, low) for p in JUNK_PATTERNS) or any(s in low for s in JUNK_SOURCES):
+        if any(re.search(p, low) for p in JUNK_PATTERNS) or _junk_source(it):
             it.update(ai_score=1, ai_category="market_chatter", ai_keep=0)
             continue
-        if _norm(it["headline"]) in {_norm(h) for h in recent.get(it["ticker"], [])}:
+        seen_for_ticker = recent.get(it["ticker"], [])
+        if _norm(it["headline"]) in {_norm(h) for h in seen_for_ticker} or \
+                _near_dup(it["headline"], seen_for_ticker, WATCHLIST[it["ticker"]]["name"]):
             it.update(ai_score=1, ai_category="duplicate", ai_keep=0)
             continue
         pending.append(it)
@@ -370,7 +434,7 @@ def classify(items: List[dict], recent: Dict[str, List[str]], paused: bool = Fal
         tickers = sorted({it["ticker"] for it in chunk})
         lines = [f"[{n}] Company: {WATCHLIST[it['ticker']]['name']} ({it['ticker']}) | Headline: {it['headline']} | Source: {it['source']}"
                  for n, it in enumerate(chunk)]
-        rec = [f"{t}: " + " || ".join(recent.get(t, [])[:6]) for t in tickers if recent.get(t)]
+        rec = [f"{t}: " + " || ".join(recent.get(t, [])[:10]) for t in tickers if recent.get(t)]
         user = "ITEMS:\n" + "\n".join(lines) + "\n\nRECENT headlines already delivered:\n" + ("\n".join(rec) or "(none)")
         out = ai_call(user)
         results = {}
@@ -398,8 +462,8 @@ def classify(items: List[dict], recent: Dict[str, List[str]], paused: bool = Fal
             dup = r.get("duplicate", False) in (True, "true", 1)
             if not about:
                 score, cat = 1, "off_topic"
-            keep = about and score >= AI_MIN_SCORE and (not dup or score >= 5)
-            if dup and not keep and about:
+            keep = about and score >= AI_MIN_SCORE and not dup
+            if dup and about:
                 cat = "duplicate"
             it.update(ai_score=score, ai_category=cat, ai_keep=1 if keep else 0)
             he, why = str(r.get("he") or "").strip(), str(r.get("why") or "").strip()
@@ -497,6 +561,19 @@ def main() -> None:
 
     # classify
     since = (datetime.now(timezone.utc) - timedelta(hours=36)).isoformat()
+
+    # clean the board: where a story already shown was retold later, hide the retelling
+    shown_titles: Dict[str, List[str]] = {}
+    for a in sorted(alerts, key=lambda x: x.get("created_at") or ""):
+        if a.get("kind") != "news" or a.get("ai_keep", 1) == 0 or (a.get("created_at") or "") < since:
+            continue
+        t = a.get("ticker", "")
+        earlier = shown_titles.setdefault(t, [])
+        if _near_dup(a.get("headline", ""), earlier, WATCHLIST.get(t, {}).get("name", "")):
+            a.update(ai_keep=0, ai_category="duplicate", category_he=CATEGORY_HE["duplicate"])
+        else:
+            earlier.insert(0, a.get("headline", ""))
+
     recent: Dict[str, List[str]] = {}
     for a in reversed(alerts):
         if a.get("kind") == "news" and a.get("ai_keep", 1) != 0 and a["created_at"] >= since:
