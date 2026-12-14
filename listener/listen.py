@@ -12,7 +12,7 @@ Secrets / variables (Settings > Secrets and variables > Actions):
   AI_API_KEY        optional  - free key for the AI filter (default service: Google Gemini)
   AI_BASE_URL       optional  - any OpenAI-compatible endpoint (Groq, OpenRouter...)
   AI_MODEL          optional  - model name
-  AI_MIN_SCORE      optional  - 1-5, default 3
+  AI_MIN_SCORE      optional  - 1-5, default 4 (only valuable news)
   FINNHUB_API_KEY, SEC_USER_AGENT, ALERT_WEBHOOK_URL  optional
 """
 
@@ -97,7 +97,8 @@ WEBHOOK_URL = env("ALERT_WEBHOOK_URL")
 AI_API_KEY = env("AI_API_KEY")
 AI_BASE_URL = env("AI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai").rstrip("/")
 AI_MODEL = env("AI_MODEL", "gemini-flash-lite-latest")
-AI_MIN_SCORE = int(env("AI_MIN_SCORE", "3"))
+AI_MIN_SCORE = int(env("AI_MIN_SCORE", "4"))
+PENDING_HOURS = 6  # news the AI could not rate yet waits this long for a retry, then is dropped
 SEC_HEADERS = {
     "User-Agent": env("SEC_USER_AGENT", "Bahazana Watchlist/1.0 (contact@example.com)"),
     "Accept-Encoding": "gzip, deflate",
@@ -111,7 +112,7 @@ CATEGORY_HE = {
     "analyst": "המלצת אנליסט", "regulatory": "רגולציה", "legal": "משפטי", "security": "אבטחת מידע",
     "product": "מוצר", "partnership": "שיתוף פעולה / חוזה", "management": "הנהלה",
     "capital": "הון, דיבידנד ורכישה עצמית", "index": "מדדים", "sector": "ענף ומאקרו",
-    "market_chatter": "רעש שוק", "off_topic": "לא קשור לחברה", "duplicate": "כפילות", "other": "אחר",
+    "market_chatter": "רעש שוק", "off_topic": "לא קשור לחברה", "duplicate": "כפילות", "other": "אחר", "unscored": "לא דורג",
 }
 
 JUNK_PATTERNS = [
@@ -122,21 +123,23 @@ JUNK_PATTERNS = [
 ]
 JUNK_SOURCES = ["motley fool", "fool.com", "zacks", "investorplace", "247wallst", "24/7 wall st", "coincodex"]
 
-SYSTEM_PROMPT = """You filter breaking news for a professional institutional equity investor. Be strict: signal, not noise.
-You get a numbered list of headlines, each tagged with the company it was found for, plus RECENT headlines already shown per company.
+SYSTEM_PROMPT = """You are the news filter for a professional institutional equity investor who follows 45 large-cap stocks.
+Only genuinely valuable, company-specific NEW information may reach the investor. When in doubt, reject.
 
-For EVERY item return an entry in:
-{"results":[{"i":<number>,"about_company":true|false,"score":1-5,"category":"<earnings|guidance|m&a|analyst|regulatory|legal|security|product|partnership|management|capital|index|sector|market_chatter|other>","duplicate":true|false}]}
+You get numbered headlines, each tagged with the company it was found for, and RECENT headlines already delivered per company.
+Return JSON only:
+{"results":[{"i":<n>,"about_company":true|false,"score":1-5,"category":"<earnings|guidance|m&a|analyst|regulatory|legal|security|product|partnership|management|capital|index|sector|market_chatter|other>","duplicate":true|false,"he":"...","why":"..."}]}
 
-about_company: false if the headline is about a different entity sharing the name/ticker (e.g. ICE the US immigration agency vs Intercontinental Exchange), or the company is only a passing mention.
 score:
- 5 = market-moving and company-specific: earnings, guidance change, M&A, major contract, regulatory/government action, CEO/CFO change, major lawsuit or fine, breach or exploited vulnerability in the company's own products, index inclusion/exclusion.
- 4 = notable: rating or target change by a major bank, significant product launch, strategic partnership, buyback/dividend change, large layoffs, capex plans.
- 3 = useful context: industry development clearly affecting the company, substantive executive commentary.
- 2 = low value: stock-move recap with no new cause, technical analysis, generic market wrap, opinion or listicle.
- 1 = noise: clickbait, "should you buy", price predictions, promotional content, or not about this company.
-duplicate: true if it reports the same event as a RECENT headline for that company, or as an earlier item in this list (same news, another outlet). A genuinely new development is not a duplicate.
-Return JSON only."""
+ 5 = market-moving new facts about the company: reported results or sales figures, guidance change, M&A or a major asset deal, major contract or order, government/regulatory/legal action, CEO/CFO change, big fine or lawsuit, breach or exploited flaw in its own products, major investment decision, index inclusion.
+ 4 = notable new fact: rating or price-target change by a major bank, significant product launch, strategic partnership, buyback or dividend change, large layoffs, major customer won or lost.
+ 3 = context only: industry news that clearly affects the company, an executive interview with some new information.
+ 2 = low value: share-price moves or streaks without a new cause ("shares rise 3%", "why X stock is up today", "outpaced the market"), technical analysis, quote or data pages, rankings and comparisons, valuation opinion, previews, explainers, sponsorship, sports or entertainment content, the company appearing in a list.
+ 1 = noise or not about this company: clickbait, "should you buy", "can X rally 50%", price predictions, promotional text, a different entity with the same name, a passing mention (e.g. a bank named only as lender to another firm, a company only named through an employee).
+duplicate: true if it is the same event as a RECENT headline or as an earlier item in this list.
+he: only when score >= {MIN} and not duplicate - a short natural Hebrew headline (up to ~14 words); keep company names and tickers in English; numbers as digits. Otherwise "".
+why: only when score >= {MIN} and not duplicate - one short Hebrew sentence: why this matters for the stock. Otherwise "".
+Return JSON only.""".replace("{MIN}", str(AI_MIN_SCORE))
 
 
 # ---------------------------------------------------------------------------
@@ -179,7 +182,7 @@ class Scan:
         if summary.lower() == headline.lower():
             summary = ""
         self.items.append({"ticker": ticker, "kind": kind, "source": source, "headline": headline,
-                           "summary": summary, "url": url})
+                           "summary": summary, "url": url, "first_seen": datetime.now(timezone.utc).isoformat()})
 
     def sec(self, ticker: str, cik: str) -> None:
         if not cik:
@@ -203,7 +206,9 @@ class Scan:
                 raw = items[i] if i < len(items) else ""
                 desc = (raw if isinstance(raw, str) else ", ".join(raw)) or "דיווח מיידי"
                 url = f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{acc.replace('-', '')}/{docs[i]}"
+                score, he = sec_rate(forms[i], desc)
                 self.add(ticker, "sec", "SEC EDGAR", f"SEC Filing {forms[i]} ({dates[i]})", f"פריטי דיווח: {desc}", url)
+                self.items[-1].update(he=he, sec_score=score)
         except (requests.RequestException, ValueError):
             self.errors += 1
 
@@ -232,12 +237,43 @@ class Scan:
         for e in feed.entries[:3]:
             title, link = e.get("title", "").strip(), e.get("link", "")
             if title and self.is_new(ticker, f"rss:{e.get('id') or link or title}"):
-                self.add(ticker, "news", "News Wire", title, f"פורסם: {e.get('published', '')}", link)
+                self.add(ticker, "news", "News Wire", title, "", link)
 
 
 # ---------------------------------------------------------------------------
 # AI filter (one batched call per chunk; OpenAI-compatible endpoint)
 # ---------------------------------------------------------------------------
+FORM_HE = {
+    "8-K": "דיווח מיידי 8-K", "6-K": "דיווח מיידי 6-K (חברה זרה)", "10-Q": "דוח רבעוני 10-Q",
+    "10-K": "דוח שנתי 10-K", "20-F": "דוח שנתי 20-F (חברה זרה)",
+    "SC 13D": "דיווח החזקה מהותית 13D", "SC 13G": "דיווח החזקה מהותית 13G",
+}
+ITEM_HE = {
+    "1.01": "הסכם מהותי", "1.02": "סיום הסכם מהותי", "1.03": "פשיטת רגל", "2.01": "השלמת רכישה או מכירה",
+    "2.02": "תוצאות כספיות", "2.03": "התחייבות פיננסית חדשה", "2.05": "עלויות התייעלות", "2.06": "ירידת ערך",
+    "3.01": "מחיקה מהמסחר", "3.02": "הנפקת מניות", "3.03": "שינוי בזכויות בעלי מניות", "4.01": "החלפת רואה חשבון",
+    "5.02": "שינוי בהנהלה או בדירקטוריון", "5.03": "שינוי בתקנון", "5.07": "תוצאות הצבעת בעלי מניות",
+    "7.01": "גילוי לציבור (Reg FD)", "8.01": "אירוע אחר", "9.01": "דוחות ונספחים",
+}
+SEC_HIGH = {"1.01", "1.02", "1.03", "2.01", "2.02", "2.05", "2.06", "3.01", "4.01", "5.02"}
+
+
+def sec_rate(form: str, items: str) -> tuple:
+    """(score, hebrew title) for a filing, without AI."""
+    codes = [c.strip() for c in re.split(r"[,\s]+", items or "") if re.match(r"^\d\.\d\d$", c.strip())]
+    names = [ITEM_HE[c] for c in codes if c in ITEM_HE and c != "9.01"]
+    title = FORM_HE.get(form, form) + (": " + ", ".join(names) if names else "")
+    if form in ("10-Q", "10-K", "20-F", "SC 13D"):
+        score = 5
+    elif form == "8-K":
+        score = 5 if SEC_HIGH & set(codes) else (3 if set(codes) <= {"5.07", "9.01", "3.03", "5.03"} and codes else 4)
+    elif form == "SC 13G":
+        score = 3
+    else:  # 6-K: foreign issuers file many routine ones
+        score = 4
+    return score, title
+
+
 def _norm(t: str) -> str:
     t = re.sub(r"\s+-\s+[^-]{2,60}$", "", t or "")
     return re.sub(r"[^a-z0-9 ]", "", t.lower()).strip()
@@ -253,9 +289,9 @@ def _parse_json(text: str) -> Optional[dict]:
         return None
 
 
-def ai_call(user_msg: str) -> Optional[dict]:
+def ai_call(user_msg: str, system: str = "") -> Optional[dict]:
     body = {"model": AI_MODEL, "temperature": 0, "response_format": {"type": "json_object"},
-            "messages": [{"role": "system", "content": SYSTEM_PROMPT}, {"role": "user", "content": user_msg}]}
+            "messages": [{"role": "system", "content": system or SYSTEM_PROMPT}, {"role": "user", "content": user_msg}]}
     for attempt in range(3):
         try:
             r = requests.post(f"{AI_BASE_URL}/chat/completions", timeout=90,
@@ -266,7 +302,7 @@ def ai_call(user_msg: str) -> Optional[dict]:
             continue
         if r.status_code == 429:
             print("AI: rate limited, waiting")
-            time.sleep(20 * (attempt + 1))
+            time.sleep(30 * (attempt + 1))
             continue
         if r.status_code == 400 and "response_format" in body:
             body.pop("response_format")  # some providers do not support JSON mode
@@ -282,12 +318,13 @@ def ai_call(user_msg: str) -> Optional[dict]:
     return None
 
 
-def classify(items: List[dict], recent: Dict[str, List[str]]) -> Dict[str, object]:
-    """Sets score/category/keep on each news item. Returns stats for the site's status line."""
-    pending = []
+def classify(items: List[dict], recent: Dict[str, List[str]]) -> tuple:
+    """Rates every item. Returns (stats, unrated) - unrated news waits for the next scan."""
+    pending, unrated = [], []
     for it in items:
         if it["kind"] == "sec":
-            it.update(ai_score=5, ai_category="filing", ai_keep=1)
+            score = it.get("sec_score", 5)
+            it.update(ai_score=score, ai_category="filing", ai_keep=1 if score >= min(AI_MIN_SCORE, 4) else 0)
             continue
         low = f"{it['headline']} {it['source']}".lower()
         if any(re.search(p, low) for p in JUNK_PATTERNS) or any(s in low for s in JUNK_SOURCES):
@@ -299,18 +336,16 @@ def classify(items: List[dict], recent: Dict[str, List[str]]) -> Dict[str, objec
         pending.append(it)
 
     if not AI_API_KEY:
-        for it in pending:
-            it.update(ai_score=None, ai_category=None, ai_keep=1)
-        return {"ai_ok": False, "ai_label": "ללא מפתח AI"}
+        return {"ai_ok": False, "ai_label": "ללא מפתח AI"}, pending
 
-    ok_any, failed = False, 0
-    for start in range(0, len(pending), 15):
-        chunk = pending[start:start + 15]
+    ok_any, failed, size = False, 0, 10
+    for start in range(0, len(pending), size):
+        chunk = pending[start:start + size]
         tickers = sorted({it["ticker"] for it in chunk})
         lines = [f"[{n}] Company: {WATCHLIST[it['ticker']]['name']} ({it['ticker']}) | Headline: {it['headline']} | Source: {it['source']}"
                  for n, it in enumerate(chunk)]
         rec = [f"{t}: " + " || ".join(recent.get(t, [])[:6]) for t in tickers if recent.get(t)]
-        user = "ITEMS:\n" + "\n".join(lines) + "\n\nRECENT headlines already shown:\n" + ("\n".join(rec) or "(none)")
+        user = "ITEMS:\n" + "\n".join(lines) + "\n\nRECENT headlines already delivered:\n" + ("\n".join(rec) or "(none)")
         out = ai_call(user)
         results = {}
         if out and isinstance(out.get("results"), list):
@@ -325,12 +360,12 @@ def classify(items: List[dict], recent: Dict[str, List[str]]) -> Dict[str, objec
         for n, it in enumerate(chunk):
             r = results.get(n)
             if r is None:
-                it.update(ai_score=None, ai_category=None, ai_keep=1)  # never lose news because the AI failed
+                unrated.append(it)
                 continue
             try:
-                score = max(1, min(5, int(r.get("score", 3))))
+                score = max(1, min(5, int(r.get("score", 2))))
             except (TypeError, ValueError):
-                score = 3
+                score = 2
             cat = str(r.get("category", "other")).lower().strip()
             cat = cat if cat in CATEGORY_HE else "other"
             about = r.get("about_company", True) not in (False, "false", 0)
@@ -341,10 +376,43 @@ def classify(items: List[dict], recent: Dict[str, List[str]]) -> Dict[str, objec
             if dup and not keep and about:
                 cat = "duplicate"
             it.update(ai_score=score, ai_category=cat, ai_keep=1 if keep else 0)
-        if start + 15 < len(pending):
-            time.sleep(13)  # free tiers allow only a few requests per minute
+            he, why = str(r.get("he") or "").strip(), str(r.get("why") or "").strip()
+            if keep and he:
+                it["he"] = he[:200]
+            if keep and why:
+                it["why"] = why[:300]
+            if keep:  # new kept headlines count as "recent" for duplicates later in this scan
+                recent.setdefault(it["ticker"], []).insert(0, it["headline"])
+        if start + size < len(pending):
+            time.sleep(15)  # free tiers allow only a few requests per minute
     label = AI_MODEL if (ok_any or not pending) else f"{AI_MODEL} · לא הגיב"
-    return {"ai_ok": ok_any or not pending, "ai_label": label, "ai_failed_chunks": failed}
+    return {"ai_ok": ok_any or not pending, "ai_label": label, "ai_failed_chunks": failed}, unrated
+
+
+TRANSLATE_PROMPT = """Translate financial news headlines for an Israeli institutional investor.
+For each numbered item return {"results":[{"i":<n>,"he":"<short natural Hebrew headline, up to ~14 words, company names and tickers stay in English, numbers as digits>","why":"<one short Hebrew sentence: why this matters for the stock>"}]}.
+Return JSON only."""
+
+
+def translate_missing(alerts: List[dict], limit: int = 20) -> int:
+    """Adds Hebrew to already-delivered news that predates the Hebrew feature (a few per scan)."""
+    todo = [a for a in alerts if a.get("kind") == "news" and a.get("ai_keep", 1) and not a.get("he")][-limit:]
+    if not todo or not AI_API_KEY:
+        return 0
+    lines = [f"[{n}] {WATCHLIST.get(a['ticker'], {}).get('name', a['ticker'])} ({a['ticker']}): {a['headline']}" for n, a in enumerate(todo)]
+    out = ai_call("\n".join(lines), system=TRANSLATE_PROMPT)
+    done = 0
+    for r in (out or {}).get("results", []) if isinstance((out or {}).get("results"), list) else []:
+        try:
+            a = todo[int(r.get("i"))]
+        except (TypeError, ValueError, IndexError):
+            continue
+        if r.get("he"):
+            a["he"] = str(r["he"]).strip()[:200]
+            if r.get("why"):
+                a["why"] = str(r["why"]).strip()[:300]
+            done += 1
+    return done
 
 
 # ---------------------------------------------------------------------------
@@ -367,11 +435,13 @@ def main() -> None:
     # previous state
     alerts: List[dict] = []
     prev_meta: dict = {}
+    prev_pending: List[dict] = []
     prev_alerts = args.prev / "alerts.enc"
     if prev_alerts.exists():
         try:
             payload = json.loads(decrypt(key, json.loads(prev_alerts.read_text())))
             alerts, prev_meta = payload.get("alerts", []), payload.get("meta", {})
+            prev_pending = payload.get("pending", [])
         except (InvalidTag, ValueError, KeyError):
             print("Previous alerts could not be decrypted (password or salt changed) - starting fresh.")
     seen: Dict[str, str] = {}
@@ -403,13 +473,37 @@ def main() -> None:
     for a in reversed(alerts):
         if a.get("kind") == "news" and a.get("ai_keep", 1) != 0 and a["created_at"] >= since:
             recent.setdefault(a["ticker"], []).append(a["headline"])
-    ai_stats = classify(scan.items, recent)
+    # migration: old news rated under a looser rule (or never rated) is re-judged by today's threshold
+    for a in alerts:
+        if a.get("kind") == "news" and a.get("ai_keep", 1):
+            if a.get("ai_score") is None:
+                a.update(ai_keep=0, ai_category="unscored", category_he=CATEGORY_HE["unscored"])
+            elif a["ai_score"] < AI_MIN_SCORE:
+                a["ai_keep"] = 0
+        if a.get("kind") == "sec" and not a.get("he"):
+            m = re.match(r"SEC Filing (\S+(?: \S+)?) \(", a.get("headline", ""))
+            items = (a.get("summary") or "").replace("פריטי דיווח:", "").strip()
+            if m:
+                score, a["he"] = sec_rate(m.group(1), items)
+                if score < min(AI_MIN_SCORE, 4):
+                    a["ai_keep"] = 0
+
+    pend_cut = (datetime.now(timezone.utc) - timedelta(hours=PENDING_HOURS)).isoformat()
+    retry = [p for p in prev_pending if p.get("first_seen", "") >= pend_cut]
+    dropped = len(prev_pending) - len(retry)
+    ai_stats, unrated = classify(retry + scan.items, recent)
+    rated = [it for it in retry + scan.items if it not in unrated]
+    translated = 0
+    if ai_stats.get("ai_ok"):
+        time.sleep(5)
+        translated = translate_missing(alerts)
 
     # merge + prune
     now = datetime.now(timezone.utc).isoformat()
     next_id = max((a["id"] for a in alerts), default=0) + 1
     kept = 0
-    for it in scan.items:
+    for it in rated:
+        it.pop("sec_score", None)
         it.update(id=next_id, created_at=now, category_he=CATEGORY_HE.get(it.get("ai_category") or "", ""))
         next_id += 1
         alerts.append(it)
@@ -422,14 +516,14 @@ def main() -> None:
     meta = {
         "last_run": now, "repo": os.environ.get("GITHUB_REPOSITORY", ""),
         "runs": int(prev_meta.get("runs", 0)) + 1, "source_errors": scan.errors,
-        "scan_seconds": round(time.time() - t0), **ai_stats,
+        "scan_seconds": round(time.time() - t0), "waiting_for_ai": len(unrated), "translated_old": translated, "dropped_unrated": dropped, **ai_stats,
     }
 
     # webhook (only what passed the filter; skipped on the very first run to avoid a flood)
     if WEBHOOK_URL and not first_run:
-        for it in scan.items:
+        for it in rated:
             if it.get("ai_keep", 1):
-                text = f"[{it['ticker']}] {it['headline']}" + (f"\n{it['url']}" if it.get("url") else "")
+                text = f"[{it['ticker']}] {it.get('he') or it['headline']}" + (f"\n{it['url']}" if it.get("url") else "")
                 try:
                     requests.post(WEBHOOK_URL, json={"text": text}, timeout=10)
                 except requests.RequestException:
@@ -439,13 +533,14 @@ def main() -> None:
     if args.out.exists():
         shutil.rmtree(args.out)
     shutil.copytree(args.site, args.out)
-    (args.out / "alerts.enc").write_text(json.dumps(encrypt(key, json.dumps({"meta": meta, "alerts": alerts}, ensure_ascii=False))))
+    (args.out / "alerts.enc").write_text(json.dumps(encrypt(key, json.dumps({"meta": meta, "alerts": alerts, "pending": unrated}, ensure_ascii=False))))
     (args.out / "state.json").write_text(json.dumps({"seen": seen}))
     if os.environ.get("PAGES_CNAME"):
         (args.out / "CNAME").write_text(os.environ["PAGES_CNAME"].strip() + "\n")
 
     # counts only - no headlines in public logs
-    print(f"new items: {len(scan.items)}, shown: {kept}, filtered: {len(scan.items) - kept}, "
+    print(f"new items: {len(scan.items)}, rated: {len(rated)}, shown: {kept}, filtered: {len(rated) - kept}, "
+          f"waiting for AI: {len(unrated)}, dropped after {PENDING_HOURS}h: {dropped}, "
           f"source errors: {scan.errors}, AI ok: {ai_stats.get('ai_ok')}, total stored: {len(alerts)}")
 
 
