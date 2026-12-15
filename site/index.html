@@ -618,6 +618,15 @@ body.show-filtered .wa-msg--filtered { display:block; }
 .wa-frow-tic { font-weight:700; color:#008069; }
 .wa-frow-tag { flex:1; }
 .wa-frow-title { margin-top:4px; font-size:14px; color:#3b4a54; unicode-bidi:plaintext; }
+.wa-live-pub { margin-top:3px; font-size:12px; color:#667781; }
+.wa-live-pub.is-old { color:#c0392b; font-weight:600; }
+.login-install { display:block; margin-top:16px; font-size:14px; color:#008069; text-decoration:none; }
+.login-install[hidden] { display:none; }
+.wa-install-ov { position:fixed; inset:0; z-index:100; background:rgba(11,20,26,.45); display:flex; align-items:center; justify-content:center; padding:20px; }
+.wa-install-card { background:#fff; border-radius:14px; padding:20px 22px; max-width:380px; width:100%; direction:rtl; text-align:right; box-shadow:0 8px 30px rgba(0,0,0,.25); }
+.wa-install-card h3 { margin:0 0 10px; font-size:18px; color:#111b21; }
+.wa-install-card ol { margin:0 0 16px; padding-inline-start:20px; color:#3b4a54; font-size:15px; line-height:1.6; }
+.wa-install-close { width:100%; border:0; border-radius:10px; background:#00a884; color:#fff; padding:10px; font-size:16px; cursor:pointer; }
 .wa-live-tools { display:flex; gap:2px; align-items:center; }
 .wa-live-btn { border:0; background:transparent; cursor:pointer; color:#54656f; border-radius:50%; width:38px; height:38px;
   display:inline-flex; align-items:center; justify-content:center; position:relative; font:inherit; text-decoration:none; }
@@ -653,6 +662,7 @@ body.show-filtered .wa-msg--filtered { display:block; }
     <label><input type="checkbox" id="login-remember" checked> לזכור אותי במכשיר הזה</label>
     <button type="submit" id="login-btn">כניסה</button>
     <div id="login-err"></div>
+    <a href="#" class="login-install" id="login-install" hidden>📲 התקנה כאפליקציה בטלפון או במחשב</a>
   </form>
 </div>
 <main id="artifact-root"></main>
@@ -785,6 +795,90 @@ body.show-filtered .wa-msg--filtered { display:block; }
   var baseTitle = document.title, lastLiveDate = {}, meta = {};
   var dateFmt = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "long", year: "numeric" });
   var timeFmt = new Intl.DateTimeFormat("he-IL", { hour: "2-digit", minute: "2-digit" });
+  var pubFmt = new Intl.DateTimeFormat("he-IL", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  function pubLine(a) {
+    if (!a.published) return null;
+    var d = new Date(a.published); if (isNaN(d)) return null;
+    var h = Math.max(0, (Date.now() - d.getTime()) / 3600000), ago;
+    if (h < 1) ago = "לפני " + Math.max(1, Math.round(h * 60)) + " דקות";
+    else if (h < 48) ago = "לפני " + Math.round(h) + " שעות";
+    else ago = "לפני " + Math.round(h / 24) + " ימים";
+    var box = el("div", "wa-live-pub" + (h > 48 ? " is-old" : ""), "פורסם " + pubFmt.format(d).replace(",", " ·") + " (" + ago + ")");
+    return box;
+  }
+
+  /* ---------------- install as an app ---------------- */
+  var installEvt = null;
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installEvt = e; showInstallEntry(); });
+  window.addEventListener("appinstalled", function () { installEvt = null; hideInstallEntry(); });
+  function isInstalled() {
+    return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  }
+  function showInstallEntry() {
+    if (isInstalled()) return;
+    var l = document.getElementById("login-install"); if (l) l.hidden = false;
+    var b = document.getElementById("wa-install-btn"); if (b) b.style.display = "";
+  }
+  function hideInstallEntry() {
+    var l = document.getElementById("login-install"); if (l) l.hidden = true;
+    var b = document.getElementById("wa-install-btn"); if (b) b.style.display = "none";
+  }
+  function installHelp() {
+    var ua = navigator.userAgent || "", t, steps;
+    var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    var inApp = /FBAN|FBAV|Instagram|LinkedInApp|Line\/|WhatsApp|GSA\/|Twitter|TikTok|Telegram/i.test(ua);
+    if (inApp) {
+      t = "הדף נפתח בתוך אפליקציה אחרת";
+      steps = ["הדפדפן שבתוך וואטסאפ, ג'ימייל, לינקדאין וכו' לא מאפשר התקנה.",
+               "לחץ על ⋯ או על סמל המצפן, ובחר \"פתיחה בדפדפן\" (Safari או Chrome).",
+               "שם לחץ שוב על כפתור ההתקנה."];
+    } else if (ios) {
+      t = "התקנה באייפון או באייפד";
+      steps = ["לחץ על כפתור השיתוף ⎙ (בספארי: בתחתית המסך. בכרום: בפינה העליונה).",
+               "גלול מטה ובחר \"הוסף למסך הבית\".",
+               "לחץ \"הוסף\". הסמל של בהאזנה יופיע במסך הבית."];
+    } else if (/Android/.test(ua) && /SamsungBrowser/.test(ua)) {
+      t = "התקנה בדפדפן של סמסונג";
+      steps = ["לחץ על התפריט ≡ בתחתית המסך.", "בחר \"הוסף דף אל\" ואז \"מסך הבית\"."];
+    } else if (/Android/.test(ua)) {
+      t = "התקנה באנדרואיד";
+      steps = ["לחץ על התפריט ⋮ בפינה העליונה של Chrome.", "בחר \"התקנת אפליקציה\" או \"הוספה למסך הבית\"."];
+    } else if (/Firefox\//.test(ua)) {
+      t = "פיירפוקס לא תומך בהתקנה";
+      steps = ["פתח את הכתובת הזו ב-Chrome או ב-Edge, היכנס, ולחץ שם על כפתור ההתקנה."];
+    } else if (/Edg\//.test(ua)) {
+      t = "התקנה ב-Edge";
+      steps = ["לחץ על התפריט ⋯ בפינה העליונה.", "בחר \"אפליקציות\" ואז \"התקן אתר זה כאפליקציה\"."];
+    } else if (/Chrome\//.test(ua)) {
+      t = "התקנה ב-Chrome";
+      steps = ["לחץ על סמל ההתקנה בשורת הכתובת (מסך עם חץ), או:", "תפריט ⋮ ← \"העברה, שמירה ושיתוף\" ← \"התקנת הדף כאפליקציה\"."];
+    } else if (/Safari\//.test(ua) && /Macintosh/.test(ua)) {
+      t = "התקנה בספארי במק";
+      steps = ["בתפריט העליון: קובץ ← \"הוסף ל-Dock\"."];
+    } else {
+      t = "התקנה כאפליקציה";
+      steps = ["פתח את הכתובת ב-Chrome, Edge או Safari ובחר בתפריט \"הוספה למסך הבית\" או \"התקנה\"."];
+    }
+    var ov = el("div", "wa-install-ov"), card = el("div", "wa-install-card");
+    card.appendChild(el("h3", null, t));
+    var ol = el("ol"); steps.forEach(function (s) { ol.appendChild(el("li", null, s)); }); card.appendChild(ol);
+    var x = el("button", "wa-install-close", "הבנתי"); x.type = "button";
+    x.addEventListener("click", function () { ov.remove(); });
+    ov.addEventListener("click", function (e) { if (e.target === ov) ov.remove(); });
+    card.appendChild(x); ov.appendChild(card); document.body.appendChild(ov);
+  }
+  function doInstall(ev) {
+    if (ev) ev.preventDefault();
+    if (installEvt) {
+      installEvt.prompt();
+      installEvt.userChoice.finally(function () { installEvt = null; });
+    } else installHelp();
+  }
+  document.addEventListener("click", function (ev) {
+    var l = ev.target.closest && ev.target.closest("#login-install"); if (l) doInstall(ev);
+  });
+  if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); }
+  if (!isInstalled()) setTimeout(showInstallEntry, 0);
   var store = {
     get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
@@ -876,7 +970,11 @@ body.show-filtered .wa-msg--filtered { display:block; }
       if (!confirm("לצאת? בכניסה הבאה תתבקש הסיסמה.")) return;
       store.del(KEY_STORE); location.reload();
     });
-    icons.appendChild(fb); icons.appendChild(scanLink); icons.appendChild(lo);
+    var ib = el("button", "wa-live-btn"); ib.type = "button"; ib.id = "wa-install-btn"; ib.title = "התקנה כאפליקציה";
+    ib.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 16l-5-5 1.4-1.4 2.6 2.6V4h2v8.2l2.6-2.6L17 11zM5 18h14v2H5z"/></svg>';
+    ib.addEventListener("click", doInstall);
+    if (isInstalled()) ib.style.display = "none";
+    icons.appendChild(ib); icons.appendChild(fb); icons.appendChild(scanLink); icons.appendChild(lo);
   }
 
   function setStatus() {
@@ -942,6 +1040,7 @@ body.show-filtered .wa-msg--filtered { display:block; }
       top.appendChild(el("span", "wa-frow-time", timeFmt.format(new Date(a.created_at))));
       row.appendChild(top);
       var t = el("div", "wa-frow-title", a.headline || a.he || ""); t.dir = "auto"; row.appendChild(t);
+      var fpl = pubLine(a); if (fpl) row.appendChild(fpl);
       if (a.url && /^https?:\/\//i.test(a.url)) {
         var ln = el("a", "wa-live-link", "פתיחת המקור ↗"); ln.href = a.url; ln.target = "_blank"; ln.rel = "noopener noreferrer"; row.appendChild(ln);
       }
@@ -996,6 +1095,7 @@ body.show-filtered .wa-msg--filtered { display:block; }
     sender.appendChild(el("span", "wa-msg-tag", tag));
     art.appendChild(sender);
     art.appendChild(el("p", "wa-msg-text wa-live-title", a.he || a.headline));
+    var pl = pubLine(a); if (pl) art.appendChild(pl);
     if (a.why) art.appendChild(el("div", "wa-msg-text wa-live-why", a.why));
     if (a.he && a.kind !== "sec") { var en = el("div", "wa-live-en", a.headline); en.dir = "ltr"; art.appendChild(en); }
     else if (a.summary && !/^פורסם:/.test(a.summary)) art.appendChild(el("div", "wa-msg-text wa-live-summary", a.summary));
