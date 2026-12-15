@@ -261,12 +261,27 @@ class _LinkReader(HTMLParser):
             self._href = None
 
 
+import threading
+_TRACE = threading.local()
+
+
+def _note_code(code: str) -> None:
+    codes = getattr(_TRACE, "codes", None)
+    if codes is not None:
+        codes[code] = codes.get(code, 0) + 1
+
+
 def _get(url: str) -> Optional[requests.Response]:
     try:
         r = requests.get(url, headers=BROWSER_HEADERS, timeout=15)
-        return r if r.status_code == 200 and r.content else None
-    except requests.RequestException:
+    except requests.Timeout:
+        _note_code("timeout")
         return None
+    except requests.RequestException as exc:
+        _note_code(type(exc).__name__)
+        return None
+    _note_code(str(r.status_code))
+    return r if r.status_code == 200 and r.content else None
 
 
 def _feed_entries(url: str) -> Optional[list]:
@@ -285,12 +300,13 @@ def _detect_feed(base: str) -> Optional[str]:
     tried: List[str] = []
 
     def ok(url: str) -> bool:
-        if url in tried or len(tried) >= 14:
+        if url in tried or len(tried) >= 22:
             return False
         tried.append(url)
         return _feed_entries(url) is not None
 
-    fixed = ["/rss/pressrelease.aspx", "/rss/news-releases.xml", "/news-releases/rss", "/feed/"]
+    fixed = ["/rss/pressrelease.aspx", "/rss/news-releases.xml", "/news-releases/rss", "/news-releases/rss.xml",
+             "/press-releases/rss", "/rss.xml", "/feed/"]
     for cand in [here + f for f in fixed] + [root + f for f in fixed]:
         if ok(cand):
             return cand
@@ -334,6 +350,12 @@ def collect_official(ticker: str, spec: str, st: dict) -> dict:
     kind, url = spec.split(":", 1)
     st = dict(st)
     out = {"ticker": ticker, "spec": spec, "entries": [], "state": st, "ok": False}
+    _TRACE.codes = {}
+
+    def why(reason: str) -> dict:
+        codes = ", ".join(f"{k}x{v}" for k, v in sorted(_TRACE.codes.items()))
+        st["why"] = f"{reason} [{codes}]" if codes else reason
+        return out
     now = datetime.now(timezone.utc).isoformat()
     if kind in ("rss", "ir"):
         feed_url = url if kind == "rss" else st.get("feed")
@@ -346,7 +368,7 @@ def collect_official(ticker: str, spec: str, st: dict) -> dict:
             st["fails"] = int(st.get("fails", 0)) + 1
             if kind == "ir" and st["fails"] >= FEED_FAILS_BEFORE_REDETECT:
                 st.pop("feed", None)
-            return out
+            return why("no feed found" if kind == "ir" and not feed_url else "feed unreadable")
         for e in entries[:12]:
             title, link = " ".join((e.get("title") or "").split()), e.get("link") or ""
             stamp = e.get("published_parsed") or e.get("updated_parsed")
@@ -359,13 +381,13 @@ def collect_official(ticker: str, spec: str, st: dict) -> dict:
         r = _get(page_url)
         if r is None:
             st["fails"] = int(st.get("fails", 0)) + 1
-            return out
+            return why("page not loaded")
         reader = _LinkReader()
         try:
             reader.feed(r.text)
         except Exception:  # noqa: BLE001
             st["fails"] = int(st.get("fails", 0)) + 1
-            return out
+            return why("page unreadable")
         host = ".".join(urlparse(page_url).netloc.split(".")[-2:])
         seen_urls = set()
         for href, text in reader.links:
@@ -382,8 +404,12 @@ def collect_official(ticker: str, spec: str, st: dict) -> dict:
             out["entries"].append({"key": f"page:{full}", "title": title, "url": full, "published": None, "page": True})
         if not out["entries"]:
             st["fails"] = int(st.get("fails", 0)) + 1
-            return out
+            same = [urlparse(urljoin(page_url, h)).path + f" ({len(t)})" for h, t in reader.links
+                    if urlparse(urljoin(page_url, h)).netloc.endswith(host)]
+            sample = " | ".join(sorted(set(same), key=lambda x: -int(x.rsplit("(", 1)[1][:-1]))[:6])
+            return why(f"page loaded ({len(r.text)} bytes, {len(reader.links)} links) but none matched: {sample}")
     st["fails"], st["ok_at"], out["ok"] = 0, now, True
+    st.pop("why", None)
     return out
 
 
@@ -455,7 +481,8 @@ class Scan:
             res["state"]["seeded"] = True
         ok = sum(1 for r in results if r["ok"])
         print(f"official sources: {ok}/{len(results)} answered, {new_items} new")
-        return {"total": len(results), "ok": ok, "broken": sorted(set(broken)), "new": new_items}
+        problems = {r["spec"].split(":", 1)[0] + " " + r["ticker"]: r["state"].get("why", "") for r in results if not r["ok"]}
+        return {"total": len(results), "ok": ok, "broken": sorted(set(broken)), "new": new_items, "problems": problems}
 
     def sec(self, ticker: str, cik: str) -> None:
         if not cik:
