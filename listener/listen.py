@@ -79,7 +79,8 @@ PENDING_HOURS = 6  # news the AI could not rate yet waits this long for a retry,
 PAUSED_PENDING_HOURS = 30  # while the daily AI quota is used up, news waits for the next quota day
 MAX_AI_CALLS_PER_RUN = 6  # at most ~60 items rated per scan; the rest wait for the next scan
 QUOTA_RESET_UTC_HOUR = 8  # Gemini daily quotas reset at midnight Pacific time (08:00 UTC in winter)
-AI_STATE = {"daily_quota": False, "rate_limited": False, "calls": 0}
+AI_FALLBACK_MODEL = env("AI_FALLBACK_MODEL", "gemini-flash-latest")  # second model, its own free quota
+AI_STATE = {"daily_quota": False, "rate_limited": False, "calls": 0, "exhausted": set(), "errors": [], "used": set()}
 SEC_HEADERS = {
     "User-Agent": env("SEC_USER_AGENT", "Bahazana Watchlist/1.0 (contact@example.com)"),
     "Accept-Encoding": "gzip, deflate",
@@ -409,44 +410,81 @@ def _parse_json(text: str) -> Optional[dict]:
         return None
 
 
+def _ai_models() -> List[str]:
+    models = [m for m in (AI_MODEL, AI_FALLBACK_MODEL) if m]
+    return [m for i, m in enumerate(models) if m not in models[:i] and m not in AI_STATE["exhausted"]]
+
+
+def _note(err: str) -> None:
+    print(f"AI: {err}")
+    AI_STATE["errors"].append(err)
+
+
 def ai_call(user_msg: str, system: str = "") -> Optional[dict]:
-    body = {"model": AI_MODEL, "temperature": 0, "response_format": {"type": "json_object"},
-            "messages": [{"role": "system", "content": system or SYSTEM_PROMPT}, {"role": "user", "content": user_msg}]}
+    """One request, tried on the main model and then on the fallback model.
+    Temporary faults (network, 5xx, per-minute limit) are retried with a pause; a model whose daily quota
+    is used up is skipped until the quota resets. Returns None only when every model failed."""
     if AI_STATE["daily_quota"] or AI_STATE["rate_limited"]:
-        return None  # brake: do not keep knocking once the provider said no
-    for attempt in range(3):
-        AI_STATE["calls"] += 1
-        try:
-            r = requests.post(f"{AI_BASE_URL}/chat/completions", timeout=90,
-                              headers={"Authorization": f"Bearer {AI_API_KEY}"}, json=body)
-        except requests.RequestException as exc:
-            print(f"AI: network error ({type(exc).__name__})")
-            time.sleep(5)
-            continue
-        if r.status_code == 429:
-            text = r.text.lower()
-            if "perday" in text or "per day" in text or "daily" in text or "requests_per_day" in text:
-                print("AI: daily quota used up - pausing AI until the quota resets")
-                AI_STATE["daily_quota"] = True
-                return None
-            if attempt == 0:
-                print("AI: per-minute limit, waiting once")
-                time.sleep(40)
+        return None  # brake: do not keep knocking once every provider said no
+    per_minute_hit = False
+    for model in _ai_models():
+        body = {"model": model, "temperature": 0, "response_format": {"type": "json_object"},
+                "messages": [{"role": "system", "content": system or SYSTEM_PROMPT}, {"role": "user", "content": user_msg}]}
+        waits = [5, 15]
+        attempt = 0
+        while attempt < 4:
+            attempt += 1
+            AI_STATE["calls"] += 1
+            try:
+                r = requests.post(f"{AI_BASE_URL}/chat/completions", timeout=90,
+                                  headers={"Authorization": f"Bearer {AI_API_KEY}"}, json=body)
+            except requests.RequestException as exc:
+                _note(f"{model}: network error ({type(exc).__name__})")
+                if waits:
+                    time.sleep(waits.pop(0))
+                    continue
+                break
+            if r.status_code == 429:
+                text = r.text.lower()
+                if "perday" in text or "per day" in text or "daily" in text or "requests_per_day" in text:
+                    _note(f"{model}: daily quota used up")
+                    AI_STATE["exhausted"].add(model)
+                    break
+                if not per_minute_hit:
+                    per_minute_hit = True
+                    _note(f"{model}: per-minute limit, waiting once")
+                    time.sleep(40)
+                    continue
+                _note(f"{model}: still limited")
+                break
+            if r.status_code == 400 and "response_format" in body:
+                body.pop("response_format")  # some providers do not support JSON mode
                 continue
-            print("AI: still limited - stopping AI for this scan")
-            AI_STATE["rate_limited"] = True
-            return None
-        if r.status_code == 400 and "response_format" in body:
-            body.pop("response_format")  # some providers do not support JSON mode
-            continue
-        if r.status_code != 200:
-            print(f"AI: HTTP {r.status_code}")
-            return None
-        try:
-            return _parse_json(r.json()["choices"][0]["message"]["content"])
-        except (KeyError, IndexError, ValueError):
-            print("AI: unreadable response")
-            return None
+            if r.status_code >= 500:
+                _note(f"{model}: HTTP {r.status_code} (provider busy)")
+                if waits:
+                    time.sleep(waits.pop(0))
+                    continue
+                break
+            if r.status_code != 200:
+                _note(f"{model}: HTTP {r.status_code}")
+                break  # e.g. unknown model name: try the next model
+            try:
+                out = _parse_json(r.json()["choices"][0]["message"]["content"])
+            except (KeyError, IndexError, ValueError):
+                out = None
+            if out is None:
+                _note(f"{model}: unreadable response")
+                if waits:
+                    waits.pop(0)
+                    continue
+                break
+            AI_STATE["used"].add(model)
+            return out
+    if not _ai_models():
+        AI_STATE["daily_quota"] = True  # every model is out of quota: pause until the reset
+    elif per_minute_hit:
+        AI_STATE["rate_limited"] = True  # stop for this scan, try again next scan
     return None
 
 
@@ -646,6 +684,9 @@ def main() -> None:
                     a["ai_keep"] = 0
 
     now_dt = datetime.now(timezone.utc)
+    for model, until in (prev_meta.get("ai_exhausted") or {}).items():
+        if now_dt.isoformat() < until:
+            AI_STATE["exhausted"].add(model)
     paused_until = prev_meta.get("ai_paused_until") or ""
     paused = bool(paused_until) and now_dt.isoformat() < paused_until
     hold_hours = PAUSED_PENDING_HOURS if (paused or paused_until) else PENDING_HOURS
@@ -654,10 +695,11 @@ def main() -> None:
              and not (p.get("published") and _date_problem(datetime.fromisoformat(p["published"])))]
     dropped = len(prev_pending) - len(retry)
     ai_stats, unrated = classify(retry + scan.items, recent, paused=paused)
+    reset = now_dt.replace(hour=QUOTA_RESET_UTC_HOUR, minute=15, second=0, microsecond=0)
+    if reset <= now_dt:
+        reset += timedelta(days=1)
+    exhausted_until = {m: (prev_meta.get("ai_exhausted") or {}).get(m) or reset.isoformat() for m in AI_STATE["exhausted"]}
     if AI_STATE["daily_quota"]:
-        reset = now_dt.replace(hour=QUOTA_RESET_UTC_HOUR, minute=15, second=0, microsecond=0)
-        if reset <= now_dt:
-            reset += timedelta(days=1)
         paused_until = reset.isoformat()
     elif not paused:
         paused_until = ""
@@ -687,7 +729,9 @@ def main() -> None:
         "last_run": now, "repo": os.environ.get("GITHUB_REPOSITORY", ""),
         "runs": int(prev_meta.get("runs", 0)) + 1, "source_errors": scan.errors, "skipped_by_date": scan.stale,
         "scan_seconds": round(time.time() - t0), "waiting_for_ai": len(unrated), "translated_old": translated,
-        "ai_paused_until": paused_until or None, "ai_calls": AI_STATE["calls"], "dropped_unrated": dropped, **ai_stats,
+        "ai_paused_until": paused_until or None, "ai_calls": AI_STATE["calls"],
+        "ai_exhausted": exhausted_until, "ai_errors": AI_STATE["errors"][-6:], "ai_models_used": sorted(AI_STATE["used"]),
+        "ai_fail_streak": 0 if ai_stats.get("ai_ok") else int(prev_meta.get("ai_fail_streak", 0)) + 1, "dropped_unrated": dropped, **ai_stats,
     }
 
     # webhook (only what passed the filter; skipped on the very first run to avoid a flood)
