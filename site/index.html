@@ -1090,8 +1090,8 @@ body.show-filtered .wa-msg--filtered { display:block; }
       if (lastLiveDate[a.ticker] !== day) { thread.appendChild(el("div", "wa-date-chip", "עדכונים חיים · " + day)); lastLiveDate[a.ticker] = day; }
     }
     var art = el("article", "wa-msg wa-msg--in wa-msg--live" + (keep ? "" : " wa-msg--filtered"));
-    var sender = el("div", "wa-msg-sender" + (a.kind === "sec" ? " wa-msg-sender--filing" : (a.official ? " wa-msg-sender--official" : "")));
-    var name = el("span", null, a.kind === "sec" ? "דיווח SEC" : (a.official ? "🏢 הודעה רשמית של החברה" : (a.source || "חדשות")));
+    var sender = el("div", "wa-msg-sender" + (a.kind === "sec" ? " wa-msg-sender--filing" : (a.official || a.wire ? " wa-msg-sender--official" : "")));
+    var name = el("span", null, a.kind === "sec" ? "דיווח SEC" : (a.official ? "🏢 הודעה רשמית של החברה" : (a.wire ? "📰 הודעה לעיתונות" : (a.source || "חדשות"))));
     if (keep) name.appendChild(el("span", "wa-live-dot"));
     sender.appendChild(name);
     var tag = a.category_he || (a.kind === "sec" ? "SEC EDGAR" : "חדשות");
