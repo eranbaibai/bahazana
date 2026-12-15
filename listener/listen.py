@@ -39,53 +39,28 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 ROOT = Path(__file__).resolve().parent.parent
 
-WATCHLIST: Dict[str, Dict[str, str]] = {
-    "TSM": {"name": "TSMC", "cik": "0001046179"},
-    "AMZN": {"name": "Amazon", "cik": "0001018724"},
-    "CSCO": {"name": "Cisco", "cik": "0000858877"},
-    "GOOGL": {"name": "Alphabet", "cik": "0001652044"},
-    "MSFT": {"name": "Microsoft", "cik": "0000789019"},
-    "QCOM": {"name": "Qualcomm", "cik": "0000804328"},
-    "UBER": {"name": "Uber", "cik": "0001543151"},
-    "NEE": {"name": "NextEra Energy", "cik": "0000753308"},
-    "RIO": {"name": "Rio Tinto", "cik": "0000863064"},
-    "WFC": {"name": "Wells Fargo", "cik": "0000072971"},
-    "ICE": {"name": "Intercontinental Exchange", "cik": "0001571949"},
-    "CRH": {"name": "CRH", "cik": "0000849395"},
-    "MSI": {"name": "Motorola Solutions", "cik": "0000068505"},
-    "ARM": {"name": "Arm Holdings", "cik": "0001973239"},
-    "ANET": {"name": "Arista Networks", "cik": "0001596532"},
-    "PANW": {"name": "Palo Alto Networks", "cik": "0001327567"},
-    "ASML": {"name": "ASML", "cik": "0000937966"},
-    "AMT": {"name": "American Tower", "cik": "0001053507"},
-    "JPM": {"name": "JPMorgan Chase", "cik": "0000019617"},
-    "ADM": {"name": "Archer-Daniels-Midland", "cik": "0000007084"},
-    "META": {"name": "Meta Platforms", "cik": "0001326801"},
-    "TTE": {"name": "TotalEnergies", "cik": "0000879764"},
-    "IBKR": {"name": "Interactive Brokers", "cik": "0001381197"},
-    "CAT": {"name": "Caterpillar", "cik": "0000018230"},
-    "CF": {"name": "CF Industries", "cik": "0001324404"},
-    "BBVA": {"name": "BBVA", "cik": "0000842180"},
-    "JP": {"name": "JP", "cik": ""},
-    "ANT": {"name": "Anthropic", "cik": "0002130357"},
-    "AXON": {"name": "Axon Enterprise", "cik": "0001069183"},
-    "PLTR": {"name": "Palantir", "cik": "0001321655"},
-    "AKAM": {"name": "Akamai", "cik": "0001086222"},
-    "MELI": {"name": "MercadoLibre", "cik": "0001099590"},
-    "MTX": {"name": "Minerals Technologies", "cik": "0000891014"},
-    "NFLX": {"name": "Netflix", "cik": "0001065280"},
-    "PBR": {"name": "Petrobras", "cik": "0001119639"},
-    "HOOD": {"name": "Robinhood", "cik": "0001783879"},
-    "APP": {"name": "AppLovin", "cik": "0001751008"},
-    "ADI": {"name": "Analog Devices", "cik": "0000006281"},
-    "NTR": {"name": "Nutrien", "cik": "0001725964"},
-    "EBAY": {"name": "eBay", "cik": "0001065088"},
-    "SHOP": {"name": "Shopify", "cik": "0001594805"},
-    "LLY": {"name": "Eli Lilly", "cik": "0000059478"},
-    "SU": {"name": "Suncor Energy", "cik": "0000311337"},
-    "PNR": {"name": "Pentair", "cik": "0000077360"},
-    "CIEN": {"name": "Ciena", "cik": "0000936395"},
-}
+def _load_watchlist() -> Dict[str, Dict[str, str]]:
+    """The watchlist is private, so it is not written in the code. It comes from the WATCHLIST secret in GitHub
+    (or, for a local run, from listener/watchlist.txt, which is never uploaded): one company per line,
+    TICKER | Company name | SEC CIK (the CIK may be empty for companies that do not file with the SEC)."""
+    text = os.environ.get("WATCHLIST") or ""
+    local = Path(__file__).resolve().parent / "watchlist.txt"
+    if not text.strip() and local.exists():
+        text = local.read_text(encoding="utf-8")
+    out: Dict[str, Dict[str, str]] = {}
+    for raw in text.splitlines():
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = [x.strip() for x in line.split("|")]
+        if len(parts) < 2 or not parts[0] or not parts[1]:
+            continue
+        cik = parts[2] if len(parts) > 2 else ""
+        out[parts[0].upper()] = {"name": parts[1], "cik": cik.zfill(10) if cik.isdigit() else ""}
+    return out
+
+
+WATCHLIST: Dict[str, Dict[str, str]] = _load_watchlist()
 
 
 def env(name: str, default: str = "") -> str:
@@ -418,7 +393,7 @@ def _near_dup(headline: str, others: List[str], company: str = "", thresh: float
 
 def _junk_source(it: dict) -> bool:
     """Publisher check on the publisher only (the source field and the " - Publisher" ending of the headline),
-    never on the headline text: "Robinhood" is also a company on the watchlist."""
+    never on the headline text: a publisher can share its name with a company that is being followed."""
     m = re.search(r"\s-\s([^-]{2,60})$", it.get("headline") or "")
     pub = f"{it.get('source') or ''} {m.group(1) if m else ''}".lower()
     return any(s in pub for s in JUNK_SOURCES)
@@ -594,6 +569,9 @@ def main() -> None:
 
     if not PASSWORD:
         sys.exit("DESK_PASSWORD secret is missing (Settings > Secrets and variables > Actions).")
+    if len(WATCHLIST) < 5:
+        sys.exit(f"WATCHLIST secret is missing or unreadable ({len(WATCHLIST)} companies found). "
+                 "Add it under Settings > Secrets and variables > Actions; nothing was published.")
 
     crypto = json.loads((args.site / "crypto.json").read_text())
     key = derive_key(PASSWORD, crypto["salt"], crypto["iter"])
