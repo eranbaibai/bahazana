@@ -987,12 +987,14 @@ body.show-filtered .wa-msg--filtered { display:block; }
     } else { parts.push("ממתין לסריקה הראשונה"); }
     var pausedTo = meta.ai_paused_until ? new Date(meta.ai_paused_until) : null;
     if (pausedTo && pausedTo.getTime() > Date.now()) { parts.push("מכסת AI נוצלה · חוזר ב-" + timeFmt.format(pausedTo)); bad = true; }
-    else parts.push(meta.ai_ok ? "סינון AI פעיל" : "AI לא פעיל");
+    else if (meta.ai_ok) parts.push("סינון AI פעיל");
+    else if ((meta.ai_fail_streak || 1) < 3) parts.push("ה-AI לא ענה בסריקה האחרונה · ננסה שוב בסריקה הבאה");
+    else { parts.push("AI לא פעיל כבר " + meta.ai_fail_streak + " סריקות"); bad = true; }
     if (meta.waiting_for_ai) parts.push(meta.waiting_for_ai + " ממתינות לדירוג");
     if (filteredToday) parts.push("סוננו " + filteredToday);
     subtitle.textContent = parts.join(" · ");
     subtitle.title = "מודל: " + (meta.ai_label || "-");
-    subtitle.classList.toggle("is-offline", bad || !meta.ai_ok);
+    subtitle.classList.toggle("is-offline", bad);
     if (scanLink && meta.repo) { scanLink.href = "https://github.com/" + meta.repo + "/actions/workflows/listen.yml"; scanLink.style.display = ""; }
   }
 
