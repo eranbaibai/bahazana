@@ -619,6 +619,7 @@ body.show-filtered .wa-msg--filtered { display:block; }
 .wa-frow-tag { flex:1; }
 .wa-frow-title { margin-top:4px; font-size:14px; color:#3b4a54; unicode-bidi:plaintext; }
 .wa-live-pub { margin-top:3px; font-size:12px; color:#667781; }
+.wa-msg-sender--official { color:#6d28d9; }
 .wa-live-pub.is-old { color:#c0392b; font-weight:600; }
 .login-install { display:block; margin-top:16px; font-size:14px; color:#008069; text-decoration:none; }
 .login-install[hidden] { display:none; }
@@ -992,6 +993,8 @@ body.show-filtered .wa-msg--filtered { display:block; }
     else { parts.push("AI לא פעיל כבר " + meta.ai_fail_streak + " סריקות"); bad = true; }
     if (meta.waiting_for_ai) parts.push(meta.waiting_for_ai + " ממתינות לדירוג");
     if (filteredToday) parts.push("סוננו " + filteredToday);
+    var off = meta.official || {};
+    if (off.broken && off.broken.length) parts.push(off.broken.length + " מקורות רשמיים לא זמינים (" + off.broken.join(", ") + ")");
     subtitle.textContent = parts.join(" · ");
     subtitle.title = "מודל: " + (meta.ai_label || "-");
     subtitle.classList.toggle("is-offline", bad);
@@ -1087,8 +1090,8 @@ body.show-filtered .wa-msg--filtered { display:block; }
       if (lastLiveDate[a.ticker] !== day) { thread.appendChild(el("div", "wa-date-chip", "עדכונים חיים · " + day)); lastLiveDate[a.ticker] = day; }
     }
     var art = el("article", "wa-msg wa-msg--in wa-msg--live" + (keep ? "" : " wa-msg--filtered"));
-    var sender = el("div", "wa-msg-sender" + (a.kind === "sec" ? " wa-msg-sender--filing" : ""));
-    var name = el("span", null, a.kind === "sec" ? "דיווח SEC" : (a.source || "חדשות"));
+    var sender = el("div", "wa-msg-sender" + (a.kind === "sec" ? " wa-msg-sender--filing" : (a.official ? " wa-msg-sender--official" : "")));
+    var name = el("span", null, a.kind === "sec" ? "דיווח SEC" : (a.official ? "🏢 הודעה רשמית של החברה" : (a.source || "חדשות")));
     if (keep) name.appendChild(el("span", "wa-live-dot"));
     sender.appendChild(name);
     var tag = a.category_he || (a.kind === "sec" ? "SEC EDGAR" : "חדשות");
