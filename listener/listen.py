@@ -17,6 +17,9 @@ Secrets / variables (Settings > Secrets and variables > Actions):
 """
 
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from html.parser import HTMLParser
+from urllib.parse import urljoin, urlparse
 import base64
 import calendar
 import hashlib
@@ -42,7 +45,10 @@ ROOT = Path(__file__).resolve().parent.parent
 def _load_watchlist() -> Dict[str, Dict[str, str]]:
     """The watchlist is private, so it is not written in the code. It comes from the WATCHLIST secret in GitHub
     (or, for a local run, from listener/watchlist.txt, which is never uploaded): one company per line,
-    TICKER | Company name | SEC CIK (the CIK may be empty for companies that do not file with the SEC)."""
+    TICKER | Company name | SEC CIK | official sources
+    The CIK may be empty for companies that do not file with the SEC. Official sources are optional, separated by
+    spaces: rss:<feed address>, ir:<investor-relations site, its feed is found automatically>,
+    page:<news page address>#<path that every release link starts with, optional>."""
     text = os.environ.get("WATCHLIST") or ""
     local = Path(__file__).resolve().parent / "watchlist.txt"
     if not text.strip() and local.exists():
@@ -56,7 +62,9 @@ def _load_watchlist() -> Dict[str, Dict[str, str]]:
         if len(parts) < 2 or not parts[0] or not parts[1]:
             continue
         cik = parts[2] if len(parts) > 2 else ""
-        out[parts[0].upper()] = {"name": parts[1], "cik": cik.zfill(10) if cik.isdigit() else ""}
+        sources = re.split(r"[\s;]+", parts[3]) if len(parts) > 3 else []
+        out[parts[0].upper()] = {"name": parts[1], "cik": cik.zfill(10) if cik.isdigit() else "",
+                                 "sources": [x for x in sources if re.match(r"^(rss|ir|page):https?://", x)]}
     return out
 
 
@@ -122,6 +130,7 @@ JUNK_SOURCES = ["motley fool", "fool.com", "zacks", "investorplace", "247wallst"
 
 SYSTEM_PROMPT = """You are the news filter for a professional institutional equity investor who follows 45 large-cap stocks.
 Only genuinely valuable, company-specific NEW information may reach the investor. When in doubt, reject.
+An item whose Source is "הודעה רשמית" is the company's own press release: it is about the company by definition, so judge only how much it matters to an investor - a results release, guidance, a deal, a major contract or a CEO change scores high; marketing, sponsorships, awards, product tips, community and holiday posts score 1-2.
 A story that is old by its own wording - it reports a month, quarter or event clearly in the past relative to TODAY - is not news: score 1.
 Repeating a story he was already told is the worst outcome of all: a miss costs him one headline, a repeat costs him trust.
 
@@ -211,6 +220,173 @@ def _stated_date_too_old(text: str) -> bool:
     return False
 
 
+# ---------------------------------------------------------------- official company sources
+OFFICIAL_SOURCE = "הודעה רשמית"
+BROWSER_HEADERS = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,application/rss+xml,application/atom+xml,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+}
+FEED_FAILS_BEFORE_REDETECT = 3
+PAGE_MIN_TITLE = 25
+
+
+class _LinkReader(HTMLParser):
+    """Collects <a href> links with their visible text, and <link rel=alternate> feed addresses."""
+
+    def __init__(self):
+        super().__init__(convert_charrefs=True)
+        self.links: List[tuple] = []
+        self.feeds: List[str] = []
+        self._href: Optional[str] = None
+        self._label = ""
+        self._text: List[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        a = {k: (v or "") for k, v in attrs}
+        if tag == "link" and "alternate" in a.get("rel", "").lower() and \
+                any(t in a.get("type", "") for t in ("rss", "atom")) and a.get("href"):
+            self.feeds.append(a["href"])
+        if tag == "a" and a.get("href"):
+            self._href, self._label, self._text = a["href"], a.get("title") or a.get("aria-label") or "", []
+
+    def handle_data(self, data):
+        if self._href is not None:
+            self._text.append(data)
+
+    def handle_endtag(self, tag):
+        if tag == "a" and self._href is not None:
+            text = " ".join(" ".join(self._text).split())
+            self.links.append((self._href, text if len(text) >= len(self._label) else self._label))
+            self._href = None
+
+
+def _get(url: str) -> Optional[requests.Response]:
+    try:
+        r = requests.get(url, headers=BROWSER_HEADERS, timeout=15)
+        return r if r.status_code == 200 and r.content else None
+    except requests.RequestException:
+        return None
+
+
+def _feed_entries(url: str) -> Optional[list]:
+    r = _get(url)
+    if r is None:
+        return None
+    feed = feedparser.parse(r.content)
+    return feed.entries if feed.entries else None
+
+
+def _detect_feed(base: str) -> Optional[str]:
+    """Finds the press-release feed of an investor-relations site: the fixed addresses of the common IR
+    platforms first, then any feed the site itself advertises (one link deep)."""
+    p = urlparse(base)
+    root, here = f"{p.scheme}://{p.netloc}", base.rstrip("/")
+    tried: List[str] = []
+
+    def ok(url: str) -> bool:
+        if url in tried or len(tried) >= 14:
+            return False
+        tried.append(url)
+        return _feed_entries(url) is not None
+
+    fixed = ["/rss/pressrelease.aspx", "/rss/news-releases.xml", "/news-releases/rss", "/feed/"]
+    for cand in [here + f for f in fixed] + [root + f for f in fixed]:
+        if ok(cand):
+            return cand
+    skip = ("event", "presentation", "filing", "/sec", "webcast", "calendar")
+    pages = [base]
+    for depth in range(2):
+        nxt: List[str] = []
+        for page in pages[:3]:
+            r = _get(page)
+            if r is None:
+                continue
+            reader = _LinkReader()
+            try:
+                reader.feed(r.text)
+            except Exception:  # noqa: BLE001 - a broken page is just skipped
+                continue
+            found = [urljoin(page, f) for f in reader.feeds]
+            for href, text in reader.links:
+                full, low = urljoin(page, href), f"{href} {text}".lower()
+                if "rss" in low and not any(x in low for x in skip):
+                    (found if ("press" in low or "news" in low or full.endswith((".xml", ".aspx"))) else nxt).append(full)
+            found.sort(key=lambda u: 0 if "press" in u.lower() else 1)
+            for cand in found:
+                if ok(cand):
+                    return cand
+            nxt += [f for f in found if f not in tried]
+        pages = nxt
+    return None
+
+
+def _slug_title(path: str) -> str:
+    slug = [x for x in path.rstrip("/").split("/") if x][-1:] or [""]
+    words = re.sub(r"\.(html?|aspx|pdf)$", "", slug[0]).replace("_", "-").split("-")
+    words = [w for w in words if not (w.isdigit() and len(w) > 3)]
+    return " ".join(words).strip().capitalize() if len(words) >= 4 else ""
+
+
+def collect_official(ticker: str, spec: str, st: dict) -> dict:
+    """Runs one official source. Returns what was found and the source's new state; touches nothing shared,
+    so the sources can be fetched side by side."""
+    kind, url = spec.split(":", 1)
+    st = dict(st)
+    out = {"ticker": ticker, "spec": spec, "entries": [], "state": st, "ok": False}
+    now = datetime.now(timezone.utc).isoformat()
+    if kind in ("rss", "ir"):
+        feed_url = url if kind == "rss" else st.get("feed")
+        if kind == "ir" and not feed_url:
+            feed_url = _detect_feed(url)
+            if feed_url:
+                st["feed"] = feed_url
+        entries = _feed_entries(feed_url) if feed_url else None
+        if entries is None:
+            st["fails"] = int(st.get("fails", 0)) + 1
+            if kind == "ir" and st["fails"] >= FEED_FAILS_BEFORE_REDETECT:
+                st.pop("feed", None)
+            return out
+        for e in entries[:12]:
+            title, link = " ".join((e.get("title") or "").split()), e.get("link") or ""
+            stamp = e.get("published_parsed") or e.get("updated_parsed")
+            pub = datetime.fromtimestamp(calendar.timegm(stamp), tz=timezone.utc) if stamp else None
+            if title:
+                out["entries"].append({"key": f"off:{e.get('id') or link or title}", "title": title, "url": link,
+                                       "published": pub, "page": False})
+    else:  # page
+        page_url, _, prefix = url.partition("#")
+        r = _get(page_url)
+        if r is None:
+            st["fails"] = int(st.get("fails", 0)) + 1
+            return out
+        reader = _LinkReader()
+        try:
+            reader.feed(r.text)
+        except Exception:  # noqa: BLE001
+            st["fails"] = int(st.get("fails", 0)) + 1
+            return out
+        host = ".".join(urlparse(page_url).netloc.split(".")[-2:])
+        seen_urls = set()
+        for href, text in reader.links:
+            full = urljoin(page_url, href).split("#")[0]
+            u = urlparse(full)
+            if not u.netloc.endswith(host) or full.rstrip("/") == page_url.rstrip("/") or full in seen_urls:
+                continue
+            if prefix and not u.path.startswith(prefix):
+                continue
+            title = text if PAGE_MIN_TITLE <= len(text) <= 300 else (_slug_title(u.path) if prefix else "")
+            if not title:
+                continue
+            seen_urls.add(full)
+            out["entries"].append({"key": f"page:{full}", "title": title, "url": full, "published": None, "page": True})
+        if not out["entries"]:
+            st["fails"] = int(st.get("fails", 0)) + 1
+            return out
+    st["fails"], st["ok_at"], out["ok"] = 0, now, True
+    return out
+
+
 class Scan:
     def __init__(self, seen: Dict[str, str]):
         self.seen = seen
@@ -237,6 +413,49 @@ class Scan:
         self.items.append({"ticker": ticker, "kind": kind, "source": source, "headline": headline,
                            "summary": summary, "url": url, "published": _iso(published),
                            "first_seen": datetime.now(timezone.utc).isoformat()})
+
+    def touch(self, ticker: str, key: str) -> bool:
+        """Like is_new, but always refreshes the date, so a link that stays on a page is never forgotten
+        (and so never shown again) when old entries are pruned."""
+        h = hashlib.sha256(f"{ticker}:{key}".encode("utf-8")).hexdigest()
+        new = h not in self.seen
+        self.seen[h] = datetime.now(timezone.utc).isoformat()
+        return new
+
+    def official(self, sources_state: Dict[str, dict]) -> dict:
+        jobs = [(t, spec) for t, m in WATCHLIST.items() for spec in m.get("sources", [])]
+        if not jobs:
+            return {"total": 0}
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            results = list(pool.map(lambda j: collect_official(j[0], j[1], sources_state.get(j[1], {})), jobs))
+        new_items, broken = 0, []
+        for res in results:
+            sources_state[res["spec"]] = res["state"]
+            if not res["ok"]:
+                if int(res["state"].get("fails", 0)) >= 3:
+                    broken.append(res["ticker"])
+                continue
+            seeded = res["state"].get("seeded", False)
+            for e in res["entries"]:
+                if e["page"]:
+                    if self.touch(res["ticker"], e["key"]) and seeded:
+                        new_items += 1
+                        self.add(res["ticker"], "news", OFFICIAL_SOURCE, e["title"], "", e["url"],
+                                 datetime.now(timezone.utc))
+                        self.items[-1]["official"] = True
+                    continue
+                problem = _date_problem(e["published"]) or ("stated_old" if _stated_date_too_old(f"{e['title']} {e['url']}") else None)
+                if problem:
+                    self._skip(problem)
+                    continue
+                if self.is_new(res["ticker"], e["key"]):
+                    new_items += 1
+                    self.add(res["ticker"], "news", OFFICIAL_SOURCE, e["title"], "", e["url"], e["published"])
+                    self.items[-1]["official"] = True
+            res["state"]["seeded"] = True
+        ok = sum(1 for r in results if r["ok"])
+        print(f"official sources: {ok}/{len(results)} answered, {new_items} new")
+        return {"total": len(results), "ok": ok, "broken": sorted(set(broken)), "new": new_items}
 
     def sec(self, ticker: str, cik: str) -> None:
         if not cik:
@@ -618,12 +837,14 @@ def main() -> None:
     alerts: List[dict] = []
     prev_meta: dict = {}
     prev_pending: List[dict] = []
+    sources_state: Dict[str, dict] = {}
     prev_alerts = args.prev / "alerts.enc"
     if prev_alerts.exists():
         try:
             payload = json.loads(decrypt(key, json.loads(prev_alerts.read_text())))
             alerts, prev_meta = payload.get("alerts", []), payload.get("meta", {})
             prev_pending = payload.get("pending", [])
+            sources_state = payload.get("sources", {})
         except (InvalidTag, ValueError, KeyError):
             print("Previous alerts could not be decrypted (password or salt changed) - starting fresh.")
     seen: Dict[str, str] = {}
@@ -648,6 +869,13 @@ def main() -> None:
             scan.errors += 1
             print(f"collector error: {type(exc).__name__}")
         time.sleep(args.delay)
+    try:
+        official_stats = scan.official(sources_state)
+    except Exception as exc:  # noqa: BLE001 - official sources must never stop the scan
+        official_stats = {"error": type(exc).__name__}
+        print(f"official sources error: {type(exc).__name__}")
+    live = {spec for m in WATCHLIST.values() for spec in m.get("sources", [])}
+    sources_state = {k: v for k, v in sources_state.items() if k in live}
 
     # classify
     since = (datetime.now(timezone.utc) - timedelta(hours=36)).isoformat()
@@ -727,7 +955,7 @@ def main() -> None:
 
     meta = {
         "last_run": now, "repo": os.environ.get("GITHUB_REPOSITORY", ""),
-        "runs": int(prev_meta.get("runs", 0)) + 1, "source_errors": scan.errors, "skipped_by_date": scan.stale,
+        "runs": int(prev_meta.get("runs", 0)) + 1, "source_errors": scan.errors, "skipped_by_date": scan.stale, "official": official_stats,
         "scan_seconds": round(time.time() - t0), "waiting_for_ai": len(unrated), "translated_old": translated,
         "ai_paused_until": paused_until or None, "ai_calls": AI_STATE["calls"],
         "ai_exhausted": exhausted_until, "ai_errors": AI_STATE["errors"][-6:], "ai_models_used": sorted(AI_STATE["used"]),
@@ -748,7 +976,7 @@ def main() -> None:
     if args.out.exists():
         shutil.rmtree(args.out)
     shutil.copytree(args.site, args.out)
-    (args.out / "alerts.enc").write_text(json.dumps(encrypt(key, json.dumps({"meta": meta, "alerts": alerts, "pending": unrated}, ensure_ascii=False))))
+    (args.out / "alerts.enc").write_text(json.dumps(encrypt(key, json.dumps({"meta": meta, "alerts": alerts, "pending": unrated, "sources": sources_state}, ensure_ascii=False))))
     (args.out / "state.json").write_text(json.dumps({"seen": seen}))
     if os.environ.get("PAGES_CNAME"):
         (args.out / "CNAME").write_text(os.environ["PAGES_CNAME"].strip() + "\n")
