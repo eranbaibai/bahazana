@@ -48,7 +48,8 @@ def _load_watchlist() -> Dict[str, Dict[str, str]]:
     TICKER | Company name | SEC CIK | official sources
     The CIK may be empty for companies that do not file with the SEC. Official sources are optional, separated by
     spaces: rss:<feed address>, ir:<investor-relations site, its feed is found automatically>,
-    page:<news page address>#<path that every release link starts with, optional>."""
+    page:<news page address>#<path that every release link starts with, optional>,
+    wire:<Company_Name> (releases the company put out through the newswires, found with Google News)."""
     text = os.environ.get("WATCHLIST") or ""
     local = Path(__file__).resolve().parent / "watchlist.txt"
     if not text.strip() and local.exists():
@@ -64,7 +65,7 @@ def _load_watchlist() -> Dict[str, Dict[str, str]]:
         cik = parts[2] if len(parts) > 2 else ""
         sources = re.split(r"[\s;]+", parts[3]) if len(parts) > 3 else []
         out[parts[0].upper()] = {"name": parts[1], "cik": cik.zfill(10) if cik.isdigit() else "",
-                                 "sources": [x for x in sources if re.match(r"^(rss|ir|page):https?://", x)]}
+                                 "sources": [x for x in sources if re.match(r"^((rss|ir|page):https?://|wire:\S+)", x)]}
     return out
 
 
@@ -131,6 +132,7 @@ JUNK_SOURCES = ["motley fool", "fool.com", "zacks", "investorplace", "247wallst"
 SYSTEM_PROMPT = """You are the news filter for a professional institutional equity investor who follows 45 large-cap stocks.
 Only genuinely valuable, company-specific NEW information may reach the investor. When in doubt, reject.
 An item whose Source is "הודעה רשמית" is the company's own press release: it is about the company by definition, so judge only how much it matters to an investor - a results release, guidance, a deal, a major contract or a CEO change scores high; marketing, sponsorships, awards, product tips, community and holiday posts score 1-2.
+An item whose Source is "הודעה לעיתונות" is a press release from a newswire (PR Newswire, Business Wire, GlobeNewswire, Newsfile): it is usually the company's own announcement, but it can also be another firm's release that only mentions the company (a partner, a customer, an ETF on its shares) - set about_company to false for those unless the news genuinely changes something for the company.
 A story that is old by its own wording - it reports a month, quarter or event clearly in the past relative to TODAY - is not news: score 1.
 Repeating a story he was already told is the worst outcome of all: a miss costs him one headline, a repeat costs him trust.
 
@@ -222,6 +224,8 @@ def _stated_date_too_old(text: str) -> bool:
 
 # ---------------------------------------------------------------- official company sources
 OFFICIAL_SOURCE = "הודעה רשמית"
+WIRE_SOURCE = "הודעה לעיתונות"
+WIRE_SITES = ("prnewswire.com", "businesswire.com", "globenewswire.com", "newsfilecorp.com")
 BROWSER_HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36",
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,application/rss+xml,application/atom+xml,*/*;q=0.8",
@@ -357,13 +361,23 @@ def collect_official(ticker: str, spec: str, st: dict) -> dict:
         st["why"] = f"{reason} [{codes}]" if codes else reason
         return out
     now = datetime.now(timezone.utc).isoformat()
+    out["wire"] = kind == "wire"
+    if kind == "wire":
+        name = url.replace("_", " ")
+        query = f'"{name}" (' + " OR ".join(f"site:{w}" for w in WIRE_SITES) + ") when:2d"
+        kind, url = "rss", "https://news.google.com/rss/search?" + requests.compat.urlencode(
+            {"q": query, "hl": "en-US", "gl": "US", "ceid": "US:en"})
     if kind in ("rss", "ir"):
         feed_url = url if kind == "rss" else st.get("feed")
         if kind == "ir" and not feed_url:
             feed_url = _detect_feed(url)
             if feed_url:
                 st["feed"] = feed_url
-        entries = _feed_entries(feed_url) if feed_url else None
+        if out["wire"]:  # a search that found nothing in two days is a normal, healthy answer
+            r = _get(feed_url)
+            entries = (feedparser.parse(r.content).entries or []) if r is not None else None
+        else:
+            entries = _feed_entries(feed_url) if feed_url else None
         if entries is None:
             st["fails"] = int(st.get("fails", 0)) + 1
             if kind == "ir" and st["fails"] >= FEED_FAILS_BEFORE_REDETECT:
@@ -476,8 +490,9 @@ class Scan:
                     continue
                 if self.is_new(res["ticker"], e["key"]):
                     new_items += 1
-                    self.add(res["ticker"], "news", OFFICIAL_SOURCE, e["title"], "", e["url"], e["published"])
-                    self.items[-1]["official"] = True
+                    self.add(res["ticker"], "news", WIRE_SOURCE if res.get("wire") else OFFICIAL_SOURCE,
+                             e["title"], "", e["url"], e["published"])
+                    self.items[-1]["wire" if res.get("wire") else "official"] = True
             res["state"]["seeded"] = True
         ok = sum(1 for r in results if r["ok"])
         print(f"official sources: {ok}/{len(results)} answered, {new_items} new")
