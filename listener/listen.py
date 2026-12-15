@@ -49,7 +49,8 @@ def _load_watchlist() -> Dict[str, Dict[str, str]]:
     The CIK may be empty for companies that do not file with the SEC. Official sources are optional, separated by
     spaces: rss:<feed address>, ir:<investor-relations site, its feed is found automatically>,
     page:<news page address>#<path that every release link starts with, optional>,
-    wire:<Company_Name> (releases the company put out through the newswires, found with Google News)."""
+    wire:<Company_Name>[~<name as written in headlines>] (releases the company put out through the newswires,
+    found with Google News; only headlines that carry the company's name count)."""
     text = os.environ.get("WATCHLIST") or ""
     local = Path(__file__).resolve().parent / "watchlist.txt"
     if not text.strip() and local.exists():
@@ -361,23 +362,14 @@ def collect_official(ticker: str, spec: str, st: dict) -> dict:
         st["why"] = f"{reason} [{codes}]" if codes else reason
         return out
     now = datetime.now(timezone.utc).isoformat()
-    out["wire"] = kind == "wire"
-    if kind == "wire":
-        name = url.replace("_", " ")
-        query = f'"{name}" (' + " OR ".join(f"site:{w}" for w in WIRE_SITES) + ") when:2d"
-        kind, url = "rss", "https://news.google.com/rss/search?" + requests.compat.urlencode(
-            {"q": query, "hl": "en-US", "gl": "US", "ceid": "US:en"})
+    out["wire"] = False
     if kind in ("rss", "ir"):
         feed_url = url if kind == "rss" else st.get("feed")
         if kind == "ir" and not feed_url:
             feed_url = _detect_feed(url)
             if feed_url:
                 st["feed"] = feed_url
-        if out["wire"]:  # a search that found nothing in two days is a normal, healthy answer
-            r = _get(feed_url)
-            entries = (feedparser.parse(r.content).entries or []) if r is not None else None
-        else:
-            entries = _feed_entries(feed_url) if feed_url else None
+        entries = _feed_entries(feed_url) if feed_url else None
         if entries is None:
             st["fails"] = int(st.get("fails", 0)) + 1
             if kind == "ir" and st["fails"] >= FEED_FAILS_BEFORE_REDETECT:
@@ -427,6 +419,52 @@ def collect_official(ticker: str, spec: str, st: dict) -> dict:
     return out
 
 
+WIRE_GROUP = 8
+
+
+def _wire_member(ticker: str, spec: str) -> dict:
+    raw = spec.split(":", 1)[1]
+    name, _, alias = raw.partition("~")
+    name, alias = name.replace("_", " ").strip(), (alias or name).replace("_", " ").strip()
+    return {"ticker": ticker, "spec": spec, "name": name,
+            "match": re.compile(r"(?<![A-Za-z])" + re.escape(alias) + r"(?![A-Za-z])")}
+
+
+def collect_wire_group(members: List[dict], states: Dict[str, dict]) -> List[dict]:
+    """One Google News search for several companies at once, limited to the newswires. A headline counts for a
+    company only when it carries the company's name, which leaves out reports that merely mention it."""
+    _TRACE.codes = {}
+    names = " OR ".join(f'"{m["name"]}"' for m in members)
+    query = f"({names}) (" + " OR ".join(f"site:{w}" for w in WIRE_SITES) + ") when:1d"
+    url = "https://news.google.com/rss/search?" + requests.compat.urlencode(
+        {"q": query, "hl": "en-US", "gl": "US", "ceid": "US:en"})
+    r = _get(url)
+    entries = (feedparser.parse(r.content).entries or []) if r is not None else None
+    codes = ", ".join(f"{k}x{v}" for k, v in sorted(_TRACE.codes.items()))
+    now = datetime.now(timezone.utc).isoformat()
+    results = []
+    for m in members:
+        st = dict(states.get(m["spec"], {}))
+        res = {"ticker": m["ticker"], "spec": m["spec"], "entries": [], "state": st, "ok": False, "wire": True}
+        if entries is None:  # an empty answer is healthy; only a failed request is not
+            st["fails"] = int(st.get("fails", 0)) + 1
+            st["why"] = f"wire search failed [{codes}]"
+        else:
+            for e in entries:
+                title = " ".join((e.get("title") or "").split())
+                headline_only = re.sub(r"\s+-\s+[^-]{2,60}$", "", title)
+                if not m["match"].search(headline_only):
+                    continue
+                stamp = e.get("published_parsed") or e.get("updated_parsed")
+                pub = datetime.fromtimestamp(calendar.timegm(stamp), tz=timezone.utc) if stamp else None
+                res["entries"].append({"key": f"off:{e.get('id') or e.get('link') or title}", "title": title,
+                                       "url": e.get("link") or "", "published": pub, "page": False})
+            st["fails"], st["ok_at"], res["ok"] = 0, now, True
+            st.pop("why", None)
+        results.append(res)
+    return results
+
+
 class Scan:
     def __init__(self, seen: Dict[str, str]):
         self.seen = seen
@@ -463,11 +501,15 @@ class Scan:
         return new
 
     def official(self, sources_state: Dict[str, dict]) -> dict:
-        jobs = [(t, spec) for t, m in WATCHLIST.items() for spec in m.get("sources", [])]
-        if not jobs:
+        jobs = [(t, spec) for t, m in WATCHLIST.items() for spec in m.get("sources", []) if not spec.startswith("wire:")]
+        wires = [_wire_member(t, spec) for t, m in WATCHLIST.items() for spec in m.get("sources", []) if spec.startswith("wire:")]
+        groups = [wires[i:i + WIRE_GROUP] for i in range(0, len(wires), WIRE_GROUP)]
+        if not jobs and not groups:
             return {"total": 0}
         with ThreadPoolExecutor(max_workers=8) as pool:
-            results = list(pool.map(lambda j: collect_official(j[0], j[1], sources_state.get(j[1], {})), jobs))
+            singles = pool.map(lambda j: collect_official(j[0], j[1], sources_state.get(j[1], {})), jobs)
+            grouped = pool.map(lambda g: collect_wire_group(g, sources_state), groups)
+            results = list(singles) + [r for rs in grouped for r in rs]
         new_items, broken = 0, []
         for res in results:
             sources_state[res["spec"]] = res["state"]
