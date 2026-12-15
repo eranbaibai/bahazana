@@ -18,6 +18,7 @@ Secrets / variables (Settings > Secrets and variables > Actions):
 
 import argparse
 import base64
+import calendar
 import hashlib
 import json
 import os
@@ -98,6 +99,7 @@ AI_API_KEY = env("AI_API_KEY")
 AI_BASE_URL = env("AI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai").rstrip("/")
 AI_MODEL = env("AI_MODEL", "gemini-flash-lite-latest")
 AI_MIN_SCORE = int(env("AI_MIN_SCORE", "4"))
+MAX_NEWS_AGE_HOURS = int(env("MAX_NEWS_AGE_HOURS", "36"))  # older articles are never shown
 PENDING_HOURS = 6  # news the AI could not rate yet waits this long for a retry, then is dropped
 PAUSED_PENDING_HOURS = 30  # while the daily AI quota is used up, news waits for the next quota day
 MAX_AI_CALLS_PER_RUN = 6  # at most ~60 items rated per scan; the rest wait for the next scan
@@ -144,6 +146,7 @@ JUNK_SOURCES = ["motley fool", "fool.com", "zacks", "investorplace", "247wallst"
 
 SYSTEM_PROMPT = """You are the news filter for a professional institutional equity investor who follows 45 large-cap stocks.
 Only genuinely valuable, company-specific NEW information may reach the investor. When in doubt, reject.
+A story that is old by its own wording - it reports a month, quarter or event clearly in the past relative to TODAY - is not news: score 1.
 Repeating a story he was already told is the worst outcome of all: a miss costs him one headline, a repeat costs him trust.
 
 You get numbered headlines, each tagged with the company it was found for, and RECENT headlines already delivered per company.
@@ -187,11 +190,60 @@ def decrypt(key: bytes, obj: dict) -> str:
 # ---------------------------------------------------------------------------
 # Collection
 # ---------------------------------------------------------------------------
+def _iso(dt: Optional[datetime]) -> Optional[str]:
+    return dt.astimezone(timezone.utc).isoformat() if dt else None
+
+
+def _date_problem(dt: Optional[datetime]) -> Optional[str]:
+    """None when the publication time is trustworthy and recent; otherwise why the item is skipped."""
+    if dt is None:
+        return "no_date"
+    now = datetime.now(timezone.utc)
+    if dt > now + timedelta(hours=2):
+        return "future_date"
+    if dt < now - timedelta(hours=MAX_NEWS_AGE_HOURS):
+        return "too_old"
+    return None
+
+
+# a date written in the headline or the article address that is older than the window gives an old story away,
+# even when the feed stamped it as new
+_MONTHS = {m.lower(): i for i, m in enumerate(calendar.month_name) if m}
+_MONTHS.update({m.lower(): i for i, m in enumerate(calendar.month_abbr) if m})
+
+
+def _stated_date_too_old(text: str) -> bool:
+    now = datetime.now(timezone.utc)
+    found = []
+    for y, mo, d in re.findall(r"(20\d\d)[/-](\d{1,2})[/-](\d{1,2})", text):
+        found.append((int(y), int(mo), int(d)))
+    for mon, d, y in re.findall(r"\b([A-Za-z]{3,9})\.? (\d{1,2}),? (20\d\d)\b", text):
+        if mon.lower() in _MONTHS:
+            found.append((int(y), _MONTHS[mon.lower()], int(d)))
+    for d, mon, y in re.findall(r"\b(\d{1,2}) ([A-Za-z]{3,9})\.?,? (20\d\d)\b", text):
+        if mon.lower() in _MONTHS:
+            found.append((int(y), _MONTHS[mon.lower()], int(d)))
+    for d, mo, y in re.findall(r"\b(\d{1,2})\.(\d{1,2})\.(20\d\d)\b", text):
+        found.append((int(y), int(mo), int(d)))
+    for y, mo, d in found:
+        try:
+            when = datetime(y, mo, d, tzinfo=timezone.utc)
+        except ValueError:
+            continue
+        if when < now - timedelta(days=3):
+            return True
+    return False
+
+
 class Scan:
     def __init__(self, seen: Dict[str, str]):
         self.seen = seen
         self.items: List[dict] = []
         self.errors = 0
+        self.stale: Dict[str, int] = {}
+
+    def _skip(self, why: str) -> None:
+        self.stale[why] = self.stale.get(why, 0) + 1
 
     def is_new(self, ticker: str, key: str) -> bool:
         h = hashlib.sha256(f"{ticker}:{key}".encode("utf-8")).hexdigest()
@@ -200,14 +252,15 @@ class Scan:
         self.seen[h] = datetime.now(timezone.utc).isoformat()
         return True
 
-    def add(self, ticker, kind, source, headline, summary, url):
+    def add(self, ticker, kind, source, headline, summary, url, published=None):
         summary = " ".join((summary or "").split())
         if len(summary) > 180:
             summary = summary[:177] + "..."
         if summary.lower() == headline.lower():
             summary = ""
         self.items.append({"ticker": ticker, "kind": kind, "source": source, "headline": headline,
-                           "summary": summary, "url": url, "first_seen": datetime.now(timezone.utc).isoformat()})
+                           "summary": summary, "url": url, "published": _iso(published),
+                           "first_seen": datetime.now(timezone.utc).isoformat()})
 
     def sec(self, ticker: str, cik: str) -> None:
         if not cik:
@@ -220,6 +273,7 @@ class Scan:
             rec = r.json().get("filings", {}).get("recent", {})
             forms, dates = rec.get("form", []), rec.get("filingDate", [])
             accs, items, docs = rec.get("accessionNumber", []), rec.get("items", []), rec.get("primaryDocument", [])
+            accepted = rec.get("acceptanceDateTime", [])
             cutoff = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d")
             watched = {"8-K", "6-K", "10-Q", "10-K", "20-F", "SC 13D", "SC 13G"}
             for i in range(min(5, len(forms))):
@@ -232,7 +286,12 @@ class Scan:
                 desc = (raw if isinstance(raw, str) else ", ".join(raw)) or "דיווח מיידי"
                 url = f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{acc.replace('-', '')}/{docs[i]}"
                 score, he = sec_rate(forms[i], desc)
-                self.add(ticker, "sec", "SEC EDGAR", f"SEC Filing {forms[i]} ({dates[i]})", f"פריטי דיווח: {desc}", url)
+                try:
+                    pub = datetime.fromisoformat((accepted[i] if i < len(accepted) else "").replace("Z", "+00:00"))
+                    pub = pub if pub.tzinfo else pub.replace(tzinfo=timezone.utc)
+                except (ValueError, TypeError):
+                    pub = datetime.strptime(dates[i], "%Y-%m-%d").replace(tzinfo=timezone.utc)
+                self.add(ticker, "sec", "SEC EDGAR", f"SEC Filing {forms[i]} ({dates[i]})", f"פריטי דיווח: {desc}", url, pub)
                 self.items[-1].update(he=he, sec_score=score)
         except (requests.RequestException, ValueError):
             self.errors += 1
@@ -249,8 +308,17 @@ class Scan:
             for art in r.json()[:5]:
                 head = (art.get("headline") or "").strip()
                 aid = str(art.get("id") or art.get("url") or head)
+                try:
+                    pub = datetime.fromtimestamp(int(art.get("datetime")), tz=timezone.utc)
+                except (TypeError, ValueError, OSError):
+                    pub = None
+                problem = _date_problem(pub) or ("stated_old" if _stated_date_too_old(f"{head} {art.get('url') or ''}") else None)
+                if problem:
+                    self._skip(problem)
+                    continue
                 if head and self.is_new(ticker, f"fh:{aid}"):
-                    self.add(ticker, "news", art.get("source") or "News", head, art.get("summary") or "", art.get("url") or "")
+                    self.add(ticker, "news", art.get("source") or "News", head, art.get("summary") or "",
+                             art.get("url") or "", pub)
         except (requests.RequestException, ValueError):
             self.errors += 1
 
@@ -261,8 +329,14 @@ class Scan:
             self.errors += 1
         for e in feed.entries[:3]:
             title, link = e.get("title", "").strip(), e.get("link", "")
+            st = e.get("published_parsed") or e.get("updated_parsed")
+            pub = datetime.fromtimestamp(calendar.timegm(st), tz=timezone.utc) if st else None
+            problem = _date_problem(pub) or ("stated_old" if _stated_date_too_old(f"{title} {link}") else None)
+            if problem:
+                self._skip(problem)
+                continue
             if title and self.is_new(ticker, f"rss:{e.get('id') or link or title}"):
-                self.add(ticker, "news", "News Wire", title, "", link)
+                self.add(ticker, "news", "News Wire", title, "", link, pub)
 
 
 # ---------------------------------------------------------------------------
@@ -432,10 +506,10 @@ def classify(items: List[dict], recent: Dict[str, List[str]], paused: bool = Fal
             unrated.extend(chunk)  # brake / per-scan cap: the rest waits for the next scan
             continue
         tickers = sorted({it["ticker"] for it in chunk})
-        lines = [f"[{n}] Company: {WATCHLIST[it['ticker']]['name']} ({it['ticker']}) | Headline: {it['headline']} | Source: {it['source']}"
-                 for n, it in enumerate(chunk)]
+        lines = [f"[{n}] Company: {WATCHLIST[it['ticker']]['name']} ({it['ticker']}) | Published: {(it.get('published') or 'unknown')[:16]}"
+                 f" | Headline: {it['headline']} | Source: {it['source']}" for n, it in enumerate(chunk)]
         rec = [f"{t}: " + " || ".join(recent.get(t, [])[:10]) for t in tickers if recent.get(t)]
-        user = "ITEMS:\n" + "\n".join(lines) + "\n\nRECENT headlines already delivered:\n" + ("\n".join(rec) or "(none)")
+        user = f"TODAY (UTC): {datetime.now(timezone.utc):%Y-%m-%d %H:%M}\n\nITEMS:\n" + "\n".join(lines) + "\n\nRECENT headlines already delivered:\n" + ("\n".join(rec) or "(none)")
         out = ai_call(user)
         results = {}
         if out and isinstance(out.get("results"), list):
@@ -598,7 +672,8 @@ def main() -> None:
     paused = bool(paused_until) and now_dt.isoformat() < paused_until
     hold_hours = PAUSED_PENDING_HOURS if (paused or paused_until) else PENDING_HOURS
     pend_cut = (now_dt - timedelta(hours=hold_hours)).isoformat()
-    retry = [p for p in prev_pending if p.get("first_seen", "") >= pend_cut]
+    retry = [p for p in prev_pending if p.get("first_seen", "") >= pend_cut
+             and not (p.get("published") and _date_problem(datetime.fromisoformat(p["published"])))]
     dropped = len(prev_pending) - len(retry)
     ai_stats, unrated = classify(retry + scan.items, recent, paused=paused)
     if AI_STATE["daily_quota"]:
@@ -632,7 +707,7 @@ def main() -> None:
 
     meta = {
         "last_run": now, "repo": os.environ.get("GITHUB_REPOSITORY", ""),
-        "runs": int(prev_meta.get("runs", 0)) + 1, "source_errors": scan.errors,
+        "runs": int(prev_meta.get("runs", 0)) + 1, "source_errors": scan.errors, "skipped_by_date": scan.stale,
         "scan_seconds": round(time.time() - t0), "waiting_for_ai": len(unrated), "translated_old": translated,
         "ai_paused_until": paused_until or None, "ai_calls": AI_STATE["calls"], "dropped_unrated": dropped, **ai_stats,
     }
