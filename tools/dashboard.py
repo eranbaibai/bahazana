@@ -113,7 +113,7 @@ def clean_shell(shell: str) -> str:
 
 
 def first_selected_fix(shell: str) -> str:
-    """Make sure the header shows the first contact's details (the original header pointed at CIEN)."""
+    """Make sure the header shows the first contact's details (the original header pointed at a fixed company)."""
     m = re.search(r'<li class="wa-contact-item[^"]*"[^>]*data-ticker="([^"]+)"[^>]*data-name="([^"]+)"[^>]*data-status="([^"]*)"', shell, re.S)
     if m:
         shell = re.sub(r'(<p class="wa-chat-peer-status" id="wa-active-status">).*?(</p>)',
