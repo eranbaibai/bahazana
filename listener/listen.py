@@ -126,6 +126,14 @@ JUNK_PATTERNS += [
     r"\bwhat's next for\b",
     r"\b(eur|usd|gbp|chf) ?\d+[.,]\d+, (up|down) \d", r"\bvs xetra\b", r"\b52[- ]week (high|low)\b",
     r"\bmoving average\b", r"\baverage price target of\b",
+    # shareholder law-firm advertising ("INVESTOR ALERT", "deadline reminder"), which floods the newswires
+    r"\b(investor|shareholder|deadline|class action) (alert|reminder|notice)\b", r"\bshareholder rights law firm\b",
+    r"\binvestors who (lost|suffered|purchased)\b", r"\bencourages? .{1,60} (investors|shareholders) (to|with)\b",
+    r"\binvestigation on behalf of\b", r"\bsecurities (fraud )?class action (lawsuit )?(filed|deadline)\b",
+    r"\b(rosen|pomerantz|faruqi|bragar eagel|levi & korsinsky|bronstein,? gewirtz|glancy prongay|kessler topaz|"
+    r"robbins geller|schall law|johnson fistel|gross law firm|kirby mcinerney|rigrodsky|bernstein liebhard|portnoy law|"
+    r"holzer & holzer|howard g\.? smith|frank r\.? cruz|khang & khang|block & leviton|edelson lechtzin|ademi|"
+    r"brodsky & smith|monteverde|halper sadeh|kaskela|wohl & fruchter|levi korsinsky)\b",
 ]
 JUNK_SOURCES = ["motley fool", "fool.com", "zacks", "investorplace", "247wallst", "24/7 wall st", "coincodex",
                 "trefis", "robinhood", "tipranks"]
@@ -147,6 +155,11 @@ score:
  3 = context only: industry news that clearly affects the company, an executive interview with some new information.
  2 = low value: share-price moves or streaks without a new cause ("shares rise 3%", "why X stock is up today", "outpaced the market"), technical analysis, quote or data pages, rankings and comparisons, valuation opinion, previews, explainers, sponsorship, sports or entertainment content, the company appearing in a list.
  1 = noise or not about this company: clickbait, "should you buy", "can X rally 50%", price predictions, promotional text, a different entity with the same name, a passing mention (e.g. a bank named only as lender to another firm, or only as the analyst rating ANOTHER company; a company only named through an employee or former executive).
+legal and regulatory items are graded by what is at stake for THIS company, never by the words "lawsuit", "sued", "probe" or "antitrust":
+ 5 = a government acts against the business itself: it moves to break the company up, to block a major acquisition, or to ban or restrict a core product; criminal charges against the company or its CEO or CFO; an SEC or DOJ action over its accounting; a ruling, fine or settlement worth at least about 1% of the company's annual revenue.
+ 4 = the final outcome (verdict, ruling or settlement) of a case the market was already watching closely, with an amount in the hundreds of millions for a company where that is clearly significant; a national or EU regulator opening a formal case that seeks remedies against a core product.
+ 2 = every other legal item, however it is phrased: private class actions and the filing of any lawsuit; dismissals, appeals, motions, amended complaints and other procedural steps; suits by individuals, employees, drivers, customers, cities or a single state, unless the amount is material for the company; probes and investigations without charges; patent suits without a ban on a core product; fines and settlements that are small for the company's size.
+ If the headline does not make clear that the matter meets 5 or 4, score it 2. For a large company, a fine of a few hundred million is usually 2.
 management and personnel items are graded by seniority and signal, never by the word "appoints":
  5 = the CEO, CFO or chairman is appointed, resigns or is removed; any abrupt or unexplained exit of a top executive; an exit tied to an investigation, a restatement or a disagreement over accounting or strategy.
  4 = the head of a major reported business segment is appointed or leaves; a senior hire taken directly from a direct competitor into a strategic role; a newly created senior role that signals a change of direction.
