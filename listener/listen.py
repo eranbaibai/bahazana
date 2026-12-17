@@ -1325,6 +1325,13 @@ def main() -> None:
     (args.out / "alerts.enc").write_text(json.dumps(encrypt(key, json.dumps({"meta": meta, "alerts": alerts, "pending": unrated, "sources": sources_state, "learned": learned,
                     "cik_cache": cik_cache}, ensure_ascii=False))))
     (args.out / "state.json").write_text(json.dumps({"seen": seen}))
+    try:  # the arbitrage board must never stop the news scan
+        import arbitrage
+        arbitrage.run(args.prev, args.out, key, encrypt, decrypt)
+    except Exception as exc:  # noqa: BLE001
+        print(f"arbitrage error: {type(exc).__name__}")
+        if (args.prev / "arb.enc").exists():
+            shutil.copy(args.prev / "arb.enc", args.out / "arb.enc")
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     if FEEDBACK_TOKEN and repo:
         (args.out / "fb.enc").write_text(json.dumps(encrypt(key, json.dumps({"token": FEEDBACK_TOKEN, "repo": repo}))))
