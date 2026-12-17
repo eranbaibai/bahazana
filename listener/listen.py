@@ -42,6 +42,52 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 ROOT = Path(__file__).resolve().parent.parent
 
+MAX_WATCHLIST = 80  # Google News is asked once per stock per scan; far beyond this it starts refusing
+
+
+def _sec_ticker_map() -> Dict[str, dict]:
+    r = requests.get("https://www.sec.gov/files/company_tickers.json", headers=SEC_HEADERS, timeout=30)
+    r.raise_for_status()
+    return {str(v.get("ticker", "")).upper(): {"cik": str(v.get("cik_str", "")).zfill(10), "title": v.get("title", "")}
+            for v in r.json().values()}
+
+
+def apply_watchlist_edits(raw: str, cik_cache: Dict[str, str]) -> dict:
+    """Stocks added or removed in the app (the WATCHLIST_EDITS variable) on top of the WATCHLIST secret.
+    An added stock gets its SEC number looked up once, news from Google News, and releases from the newswires."""
+    try:
+        edits = json.loads(raw or "{}")
+    except ValueError:
+        return {"added": [], "removed": [], "error": "unreadable"}
+    adds = edits.get("add") or {} if isinstance(edits, dict) else {}
+    removes = edits.get("remove") or {} if isinstance(edits, dict) else {}
+    added, removed = [], []
+    for t in list(removes):
+        t = str(t).upper()
+        if t in WATCHLIST and t not in adds:
+            del WATCHLIST[t]
+            removed.append(t)
+    need = [str(t).upper() for t in adds if str(t).upper() not in WATCHLIST and str(t).upper() not in cik_cache
+            and re.match(r"^[A-Z][A-Z0-9.\-]{0,9}$", str(t).upper())]
+    if need:
+        try:
+            sec = _sec_ticker_map()
+        except Exception as exc:  # noqa: BLE001 - without the SEC map the stock is still followed, just without filings
+            print(f"sec ticker map error: {type(exc).__name__}")
+            sec = None
+        if sec is not None:
+            for t in need:
+                cik_cache[t] = (sec.get(t) or sec.get(t.replace(".", "-")) or {}).get("cik", "")
+    for t, info in adds.items():
+        t = str(t).upper()
+        name = " ".join(str((info or {}).get("name") or t).split())[:60]
+        if not re.match(r"^[A-Z][A-Z0-9.\-]{0,9}$", t) or t in WATCHLIST or len(WATCHLIST) >= MAX_WATCHLIST:
+            continue
+        WATCHLIST[t] = {"name": name, "cik": cik_cache.get(t, ""), "sources": ["wire:" + name.replace(" ", "_")], "added": True}
+        added.append(t)
+    return {"added": added, "removed": removed}
+
+
 def _load_watchlist() -> Dict[str, Dict[str, str]]:
     """The watchlist is private, so it is not written in the code. It comes from the WATCHLIST secret in GitHub
     (or, for a local run, from listener/watchlist.txt, which is never uploaded): one company per line,
@@ -440,7 +486,7 @@ def _wire_member(ticker: str, spec: str) -> dict:
     name, _, alias = raw.partition("~")
     name, alias = name.replace("_", " ").strip(), (alias or name).replace("_", " ").strip()
     return {"ticker": ticker, "spec": spec, "name": name,
-            "match": re.compile(r"(?<![A-Za-z])" + re.escape(alias) + r"(?![A-Za-z])")}
+            "match": re.compile(r"(?<![A-Za-z])" + re.escape(alias) + r"(?![A-Za-z])", re.I if len(alias) >= 5 else 0)}
 
 
 def collect_wire_group(members: List[dict], states: Dict[str, dict]) -> List[dict]:
@@ -804,6 +850,119 @@ def ai_call(user_msg: str, system: str = "") -> Optional[dict]:
     return None
 
 
+# ---------------------------------------------------------------- learning from the investor's votes
+FEEDBACK_TOKEN = env("FEEDBACK_TOKEN", "")
+LEARN_EVERY_HOURS = 20
+LEARN_MIN_VOTES = 5
+FEEDBACK_BLOCK = ""  # rules and examples learned from the votes, added to every rating request
+
+REASONS = {
+    "small": "too small or not material for this company",
+    "dup": "a repeat of news he had already been told",
+    "old": "old news",
+    "notabout": "not really about this company",
+    "noise": "commentary, opinion or market noise rather than news",
+    "topic": "this kind of topic does not interest him",
+}
+
+LEARN_PROMPT = """You tune the news filter of a professional equity investor. Below are news items he and his
+colleague voted on in the app: WANTED (thumbs up) or NOT WANTED (thumbs down), sometimes with a reason they picked
+and sometimes with a note in their own words. "shown" tells whether the filter had let the item through: a NOT WANTED
+item that was shown is a mistake to stop repeating; a WANTED item that was hidden is a mistake in the other direction.
+
+Write the rules the filter should follow from now on to match his taste:
+- at most 10 rules, each short and concrete;
+- a rule must name the DISTINGUISHING feature (size relative to the company, source, kind of information, stage of a
+  process), never just a topic: one unwanted contract does not mean contracts are unwanted;
+- look for contrasts: when similar items got opposite votes, the rule is whatever separates them;
+- write a general rule only when at least two votes support it, or one vote carries a reason or a note; a single
+  unexplained vote is not enough for a rule;
+- his notes are his own words and weigh the most; follow them closely and keep their numbers and names;
+- when votes contradict each other, follow the more recent ones; do not repeat obvious general rules.
+Return JSON only: {"rules_en": ["rule", ...], "rules_he": ["the same rule in clear, natural Hebrew", ...]}"""
+
+
+def _parse_votes(raw: str) -> Dict[str, list]:
+    try:
+        data = json.loads(raw or "{}")
+        votes = data.get("v", {}) if isinstance(data, dict) else {}
+        return {str(k): v for k, v in votes.items() if isinstance(v, list) and v and v[0] in (1, -1)}
+    except (ValueError, AttributeError):
+        return {}
+
+
+def apply_votes(alerts: List[dict], votes: Dict[str, list], learned: dict) -> dict:
+    """Marks each item with its vote and keeps a lasting record of the voted items (alerts are pruned after
+    14 days; what was learned from them must not be)."""
+    examples = {e["h"]: e for e in learned.get("examples", [])}
+    up = down = 0
+    for a in alerts:
+        v = votes.get(str(a.get("id")))
+        if not v:
+            a.pop("vote", None)
+            continue
+        a["vote"] = v[0]
+        up, down = up + (v[0] == 1), down + (v[0] == -1)
+        reason = v[2] if len(v) > 2 and v[2] in REASONS else ""
+        note = " ".join(str(v[3]).split())[:200] if len(v) > 3 and v[3] else ""
+        examples[a.get("headline", "")] = {"t": a.get("ticker", ""), "h": a.get("headline", ""), "v": v[0],
+                                          "shown": a.get("ai_keep") != 0, "c": a.get("ai_category", ""),
+                                          "s": a.get("ai_score"), "at": v[1] if len(v) > 1 else 0,
+                                          "r": reason, "n": note}
+    learned["examples"] = sorted(examples.values(), key=lambda e: e.get("at", 0))[-120:]
+    return {"up": up, "down": down}
+
+
+def learn(learned: dict, now_dt: datetime) -> bool:
+    """Once a day, when there are new votes, distils them into rules (one AI request)."""
+    ex = learned.get("examples", [])
+    fingerprint = hashlib.sha256(json.dumps([(e["h"], e["v"], e.get("r"), e.get("n")) for e in ex]).encode()).hexdigest()[:16]
+    last = learned.get("at") or ""
+    due = not last or now_dt - datetime.fromisoformat(last) >= timedelta(hours=LEARN_EVERY_HOURS)
+    if len(ex) < LEARN_MIN_VOTES or fingerprint == learned.get("fingerprint") or not due or not AI_API_KEY:
+        return False
+    lines = [f"{'WANTED' if e.get('v') == 1 else 'NOT WANTED'} | shown: {'yes' if e.get('shown') else 'no'} | "
+             f"{e.get('t', '')} | category: {e.get('c') or '-'} | {e.get('h', '')}" + _why(e) for e in ex[-80:]]
+    out = ai_call("VOTES:\n" + "\n".join(lines), system=LEARN_PROMPT)
+    if not out or not isinstance(out.get("rules_en"), list):
+        return False
+    learned.update(rules_en=[str(r) for r in out["rules_en"][:10]],
+                   rules_he=[str(r) for r in (out.get("rules_he") or [])[:10]],
+                   at=now_dt.isoformat(), fingerprint=fingerprint, votes_used=len(ex))
+    return True
+
+
+def _why(e: dict) -> str:
+    parts = []
+    if e.get("r"):
+        parts.append(f"reason: {REASONS[e['r']]}")
+    if e.get("n"):
+        parts.append(f'his note: "{e["n"]}"')
+    return (" | " + " | ".join(parts)) if parts else ""
+
+
+def feedback_block(learned: dict) -> str:
+    rules = learned.get("rules_en") or []
+    ex = learned.get("examples", [])
+    no = [e for e in ex if e["v"] == -1][-12:]
+    yes = [e for e in ex if e["v"] == 1][-8:]
+    if not rules and not no and not yes:
+        return ""
+    parts = ["\n\nTHE INVESTOR'S OWN FEEDBACK - learned from his votes. Where it conflicts with the general rules above, follow it."]
+    if rules:
+        parts.append("Rules:\n" + "\n".join(f"- {r}" for r in rules))
+    if no or yes:
+        parts.append("How to use the examples below: an item resembles an example only if the SAME REASON applies to it "
+                     "(size, source, kind of information, stage of a process) - never because it shares a topic. A $20 million "
+                     "contract he did not want says nothing against a $2 billion contract. An example with no reason and no note "
+                     "counts only for items that are nearly identical to it.")
+    if no:
+        parts.append("Items he did NOT want:\n" + "\n".join(f"- {e['t']}: {e['h']}" + _why(e) for e in no))
+    if yes:
+        parts.append("Items he DID want:\n" + "\n".join(f"- {e['t']}: {e['h']}" + _why(e) for e in yes))
+    return "\n\n".join(parts)
+
+
 def classify(items: List[dict], recent: Dict[str, List[str]], paused: bool = False) -> tuple:
     """Rates every item. Returns (stats, unrated) - unrated news waits for the next scan."""
     pending, unrated = [], []
@@ -839,7 +998,7 @@ def classify(items: List[dict], recent: Dict[str, List[str]], paused: bool = Fal
                  f" | Headline: {it['headline']} | Source: {it['source']}" for n, it in enumerate(chunk)]
         rec = [f"{t}: " + " || ".join(recent.get(t, [])[:10]) for t in tickers if recent.get(t)]
         user = f"TODAY (UTC): {datetime.now(timezone.utc):%Y-%m-%d %H:%M}\n\nITEMS:\n" + "\n".join(lines) + "\n\nRECENT headlines already delivered:\n" + ("\n".join(rec) or "(none)")
-        out = ai_call(user)
+        out = ai_call(user, system=SYSTEM_PROMPT + FEEDBACK_BLOCK)
         results = {}
         if out and isinstance(out.get("results"), list):
             ok_any = True
@@ -935,6 +1094,8 @@ def main() -> None:
     prev_meta: dict = {}
     prev_pending: List[dict] = []
     sources_state: Dict[str, dict] = {}
+    learned: dict = {}
+    cik_cache: Dict[str, str] = {}
     prev_alerts = args.prev / "alerts.enc"
     if prev_alerts.exists():
         try:
@@ -942,6 +1103,8 @@ def main() -> None:
             alerts, prev_meta = payload.get("alerts", []), payload.get("meta", {})
             prev_pending = payload.get("pending", [])
             sources_state = payload.get("sources", {})
+            learned = payload.get("learned", {})
+            cik_cache = payload.get("cik_cache", {})
         except (InvalidTag, ValueError, KeyError):
             print("Previous alerts could not be decrypted (password or salt changed) - starting fresh.")
     seen: Dict[str, str] = {}
@@ -951,6 +1114,9 @@ def main() -> None:
         except ValueError:
             pass
     first_run = not seen
+    edit_stats = apply_watchlist_edits(os.environ.get("WATCHLIST_EDITS", ""), cik_cache)
+    if edit_stats.get("added") or edit_stats.get("removed"):
+        print(f"watchlist edits: {len(edit_stats['added'])} added, {len(edit_stats['removed'])} removed")
 
     # scan
     scan = Scan(seen)
@@ -1019,6 +1185,17 @@ def main() -> None:
     retry = [p for p in prev_pending if p.get("first_seen", "") >= pend_cut
              and not (p.get("published") and _date_problem(datetime.fromisoformat(p["published"])))]
     dropped = len(prev_pending) - len(retry)
+    global FEEDBACK_BLOCK
+    vote_stats = apply_votes(alerts, _parse_votes(os.environ.get("FEEDBACK", "")), learned)
+    learned_now = False
+    if not paused:
+        try:
+            learned_now = learn(learned, now_dt)
+        except Exception as exc:  # noqa: BLE001 - learning must never stop the scan
+            print(f"learning error: {type(exc).__name__}")
+    FEEDBACK_BLOCK = feedback_block(learned)
+    print(f"votes: {vote_stats['up']} up, {vote_stats['down']} down; rules in use: {len(learned.get('rules_en') or [])}"
+          + ("; learned today" if learned_now else ""))
     ai_stats, unrated = classify(retry + scan.items, recent, paused=paused)
     reset = now_dt.replace(hour=QUOTA_RESET_UTC_HOUR, minute=15, second=0, microsecond=0)
     if reset <= now_dt:
@@ -1053,6 +1230,9 @@ def main() -> None:
     meta = {
         "last_run": now, "repo": os.environ.get("GITHUB_REPOSITORY", ""),
         "runs": int(prev_meta.get("runs", 0)) + 1, "source_errors": scan.errors, "skipped_by_date": scan.stale, "official": official_stats,
+        "votes": vote_stats,
+        "watchlist": [{"t": t, "n": m["name"], "added": bool(m.get("added")), "sec": bool(m.get("cik"))} for t, m in WATCHLIST.items()], "learned": {"rules_he": learned.get("rules_he") or [], "at": learned.get("at"),
+                                         "votes_used": learned.get("votes_used", 0)},
         "scan_seconds": round(time.time() - t0), "waiting_for_ai": len(unrated), "translated_old": translated,
         "ai_paused_until": paused_until or None, "ai_calls": AI_STATE["calls"],
         "ai_exhausted": exhausted_until, "ai_errors": AI_STATE["errors"][-6:], "ai_models_used": sorted(AI_STATE["used"]),
@@ -1073,8 +1253,12 @@ def main() -> None:
     if args.out.exists():
         shutil.rmtree(args.out)
     shutil.copytree(args.site, args.out)
-    (args.out / "alerts.enc").write_text(json.dumps(encrypt(key, json.dumps({"meta": meta, "alerts": alerts, "pending": unrated, "sources": sources_state}, ensure_ascii=False))))
+    (args.out / "alerts.enc").write_text(json.dumps(encrypt(key, json.dumps({"meta": meta, "alerts": alerts, "pending": unrated, "sources": sources_state, "learned": learned,
+                    "cik_cache": cik_cache}, ensure_ascii=False))))
     (args.out / "state.json").write_text(json.dumps({"seen": seen}))
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    if FEEDBACK_TOKEN and repo:
+        (args.out / "fb.enc").write_text(json.dumps(encrypt(key, json.dumps({"token": FEEDBACK_TOKEN, "repo": repo}))))
     if os.environ.get("PAGES_CNAME"):
         (args.out / "CNAME").write_text(os.environ["PAGES_CNAME"].strip() + "\n")
 
