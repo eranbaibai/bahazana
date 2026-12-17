@@ -13,59 +13,205 @@ import csv
 import io
 import os
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 from pathlib import Path
 
 import requests
 
-# id, Hebrew name, country, sector, US symbol, home symbol, ADR ratio (home shares per US share), overlap with NY hours
+# id, Hebrew name, country, group, sector, US Google ticker, home Google ticker, ADR ratio (home shares per US share),
+# overlap with NY hours. Ratios were checked against live prices (Dec 2026). "OTCMKTS:" = thin over-the-counter trading.
+# Only companies above about $5B. Tokyo, Oslo, Santiago and Bogota are missing: GOOGLEFINANCE returns nothing for them.
 PAIRS = [
-    # Israel: Tel Aviv vs New York (prices in Tel Aviv are in agorot)
-    ("TEVA", "טבע", "ישראל", "פארמה", "TEVA", "TEVA.TA", 1, True),
-    ("ESLT", "אלביט מערכות", "ישראל", "ביטחון", "ESLT", "ESLT.TA", 1, True),
-    ("NICE", "נייס", "ישראל", "תוכנה", "NICE", "NICE.TA", 1, True),
-    ("ICL", "כיל", "ישראל", "כימיקלים", "ICL", "ICL.TA", 1, True),
-    ("TSEM", "טאואר", "ישראל", "שבבים", "TSEM", "TSEM.TA", 1, True),
-    ("NVMI", "נובה", "ישראל", "שבבים", "NVMI", "NVMI.TA", 1, True),
-    ("CAMT", "קמטק", "ישראל", "שבבים", "CAMT", "CAMT.TA", 1, True),
-    ("ORA", "אורמת", "ישראל", "אנרגיה", "ORA", "ORA.TA", 1, True),
-    ("ENLT", "אנלייט", "ישראל", "אנרגיה", "ENLT", "ENLT.TA", 1, True),
-    # The world: home market vs New York
-    ("TSM", "TSMC", "טייוואן", "שבבים", "TSM", "2330.TW", 5, False),
-    ("ASML", "ASML", "הולנד", "שבבים", "ASML", "ASML.AS", 1, True),
-    ("SAP", "SAP", "גרמניה", "תוכנה", "SAP", "SAP.DE", 1, True),
-    ("NVO", "נובו נורדיסק", "דנמרק", "פארמה", "NVO", "NOVO-B.CO", 1, True),
-    ("NVS", "נוברטיס", "שווייץ", "פארמה", "NVS", "NOVN.SW", 1, True),
-    ("AZN", "אסטרזניקה", "בריטניה", "פארמה", "AZN", "AZN.L", 1, True),
-    ("SHEL", "של", "בריטניה", "אנרגיה", "SHEL", "SHEL.L", 2, True),
-    ("BP", "BP", "בריטניה", "אנרגיה", "BP", "BP.L", 6, True),
-    ("HSBC", "HSBC", "בריטניה", "בנקים", "HSBC", "HSBA.L", 5, True),
-    ("UL", "יוניליוור", "בריטניה", "צריכה", "UL", "ULVR.L", 1, True),
-    ("BABA", "עליבאבא", "סין", "אינטרנט", "BABA", "9988.HK", 8, False),
-    ("JD", "JD.com", "סין", "אינטרנט", "JD", "9618.HK", 2, False),
-    ("BIDU", "באידו", "סין", "אינטרנט", "BIDU", "9888.HK", 8, False),
-    ("INFY", "אינפוסיס", "הודו", "תוכנה", "INFY", "INFY.NS", 1, False),
-    ("HDB", "HDFC בנק", "הודו", "בנקים", "HDB", "HDFCBANK.NS", 3, False),
-    ("IBN", "ICICI בנק", "הודו", "בנקים", "IBN", "ICICIBANK.NS", 2, False),
-    ("BHP", "BHP", "אוסטרליה", "כרייה", "BHP", "BHP.AX", 2, False),
-    ("VALE", "וואלה", "ברזיל", "כרייה", "VALE", "VALE3.SA", 1, True),
-    ("PBR", "פטרובראס", "ברזיל", "אנרגיה", "PBR", "PETR3.SA", 2, True),
+    ("TEVA", "טבע", "ישראל", "il", "פארמה", "TEVA", "TLV:TEVA", 1, True),
+    ("ESLT", "אלביט מערכות", "ישראל", "il", "ביטחון", "ESLT", "TLV:ESLT", 1, True),
+    ("NICE", "נייס", "ישראל", "il", "תוכנה", "NICE", "TLV:NICE", 1, True),
+    ("ICL", "כיל", "ישראל", "il", "כימיקלים", "ICL", "TLV:ICL", 1, True),
+    ("TSEM", "טאואר", "ישראל", "il", "שבבים", "TSEM", "TLV:TSEM", 1, True),
+    ("NVMI", "נובה", "ישראל", "il", "שבבים", "NVMI", "TLV:NVMI", 1, True),
+    ("ORA", "אורמת", "ישראל", "il", "אנרגיה", "ORA", "TLV:ORA", 1, True),
+    ("ENLT", "אנלייט", "ישראל", "il", "אנרגיה", "ENLT", "TLV:ENLT", 1, True),
+    ("TSM", "TSMC", "טייוואן", "asia", "שבבים", "TSM", "TPE:2330", 5, False),
+    ("UMC", "UMC", "טייוואן", "asia", "שבבים", "UMC", "TPE:2303", 5, False),
+    ("ASX", "ASE", "טייוואן", "asia", "שבבים", "ASX", "TPE:3711", 2, False),
+    ("CHT", "צ'ונגהווה טלקום", "טייוואן", "asia", "תקשורת", "CHT", "TPE:2412", 10, False),
+    ("KB", "KB פיננסית", "קוריאה", "asia", "בנקים", "KB", "KRX:105560", 1, False),
+    ("SHG", "שינהאן", "קוריאה", "asia", "בנקים", "SHG", "KRX:055550", 1, False),
+    ("PKX", "POSCO", "קוריאה", "asia", "פלדה", "PKX", "KRX:005490", 0.25, False),
+    ("KEP", "KEPCO", "קוריאה", "asia", "חשמל", "KEP", "KRX:015760", 0.5, False),
+    ("WF", "ווּרי פיננסית", "קוריאה", "asia", "בנקים", "WF", "KRX:316140", 3, False),
+    ("BABA", "עליבאבא", "סין", "asia", "אינטרנט", "BABA", "HKG:9988", 8, False),
+    ("JD", "JD.com", "סין", "asia", "אינטרנט", "JD", "HKG:9618", 2, False),
+    ("BIDU", "באידו", "סין", "asia", "אינטרנט", "BIDU", "HKG:9888", 8, False),
+    ("NTES", "NetEase", "סין", "asia", "גיימינג", "NTES", "HKG:9999", 5, False),
+    ("TCOM", "Trip.com", "סין", "asia", "תיירות", "TCOM", "HKG:9961", 1, False),
+    ("LI", "Li Auto", "סין", "asia", "רכב", "LI", "HKG:2015", 2, False),
+    ("NIO", "NIO", "סין", "asia", "רכב", "NIO", "HKG:9866", 1, False),
+    ("XPEV", "XPeng", "סין", "asia", "רכב", "XPEV", "HKG:9868", 2, False),
+    ("ZTO", "ZTO", "סין", "asia", "לוגיסטיקה", "ZTO", "HKG:2057", 1, False),
+    ("BEKE", "KE Holdings", "סין", "asia", "נדל\"ן", "BEKE", "HKG:2423", 3, False),
+    ("YUMC", "Yum China", "סין", "asia", "מסעדנות", "YUMC", "HKG:9987", 1, False),
+    ("TME", "Tencent Music", "סין", "asia", "מדיה", "TME", "HKG:1698", 2, False),
+    ("HTHT", "H World", "סין", "asia", "תיירות", "HTHT", "HKG:1179", 10, False),
+    ("INFY", "אינפוסיס", "הודו", "asia", "תוכנה", "INFY", "NSE:INFY", 1, False),
+    ("HDB", "HDFC בנק", "הודו", "asia", "בנקים", "HDB", "NSE:HDFCBANK", 3, False),
+    ("IBN", "ICICI בנק", "הודו", "asia", "בנקים", "IBN", "NSE:ICICIBANK", 2, False),
+    ("WIT", "ויפרו", "הודו", "asia", "תוכנה", "WIT", "NSE:WIPRO", 1, False),
+    ("RDY", "ד\"ר רדיז", "הודו", "asia", "פארמה", "RDY", "NSE:DRREDDY", 1, False),
+    ("BHP", "BHP", "אוסטרליה", "asia", "כרייה", "BHP", "ASX:BHP", 2, False),
+    ("WDS", "וודסייד", "אוסטרליה", "asia", "אנרגיה", "WDS", "ASX:WDS", 1, False),
+    ("ASML", "ASML", "הולנד", "europe", "שבבים", "ASML", "AMS:ASML", 1, True),
+    ("ING", "ING", "הולנד", "europe", "בנקים", "ING", "AMS:INGA", 1, True),
+    ("PHG", "פיליפס", "הולנד", "europe", "ציוד רפואי", "PHG", "AMS:PHIA", 1, True),
+    ("SAP", "SAP", "גרמניה", "europe", "תוכנה", "SAP", "ETR:SAP", 1, True),
+    ("DB", "דויטשה בנק", "גרמניה", "europe", "בנקים", "DB", "ETR:DBK", 1, True),
+    ("FMS", "פרזניוס מדיקל", "גרמניה", "europe", "בריאות", "FMS", "ETR:FME", 0.5, True),
+    ("TTE", "טוטאל", "צרפת", "europe", "אנרגיה", "TTE", "EPA:TTE", 1, True),
+    ("SNY", "סאנופי", "צרפת", "europe", "פארמה", "SNY", "EPA:SAN", 0.5, True),
+    ("NVS", "נוברטיס", "שווייץ", "europe", "פארמה", "NVS", "SWX:NOVN", 1, True),
+    ("UBS", "UBS", "שווייץ", "europe", "בנקים", "UBS", "SWX:UBSG", 1, True),
+    ("ALC", "אלקון", "שווייץ", "europe", "ציוד רפואי", "ALC", "SWX:ALC", 1, True),
+    ("LOGI", "לוג'יטק", "שווייץ", "europe", "חומרה", "LOGI", "SWX:LOGN", 1, True),
+    ("NVO", "נובו נורדיסק", "דנמרק", "europe", "פארמה", "NVO", "CPH:NOVO-B", 1, True),
+    ("GMAB", "ג'נמאב", "דנמרק", "europe", "ביוטק", "GMAB", "CPH:GMAB", 0.1, True),
+    ("ERIC", "אריקסון", "שוודיה", "europe", "תקשורת", "ERIC", "STO:ERIC-B", 1, True),
+    ("NOK", "נוקיה", "פינלנד", "europe", "תקשורת", "NOK", "HEL:NOKIA", 1, True),
+    ("SAN", "סנטנדר", "ספרד", "europe", "בנקים", "SAN", "BME:SAN", 1, True),
+    ("BBVA", "BBVA", "ספרד", "europe", "בנקים", "BBVA", "BME:BBVA", 1, True),
+    ("E", "אני (ENI)", "איטליה", "europe", "אנרגיה", "E", "BIT:ENI", 2, True),
+    ("RACE", "פרארי", "איטליה", "europe", "רכב", "RACE", "BIT:RACE", 1, True),
+    ("STLA", "סטלנטיס", "איטליה", "europe", "רכב", "STLA", "BIT:STLAM", 1, True),
+    ("TS", "טנריס", "איטליה", "europe", "פלדה", "TS", "BIT:TEN", 2, True),
+    ("BUD", "AB InBev", "בלגיה", "europe", "משקאות", "BUD", "EBR:ABI", 1, True),
+    ("AZN", "אסטרזניקה", "בריטניה", "europe", "פארמה", "AZN", "LON:AZN", 1, True),
+    ("SHEL", "של", "בריטניה", "europe", "אנרגיה", "SHEL", "LON:SHEL", 2, True),
+    ("BP", "BP", "בריטניה", "europe", "אנרגיה", "BP", "LON:BP", 6, True),
+    ("HSBC", "HSBC", "בריטניה", "europe", "בנקים", "HSBC", "LON:HSBA", 5, True),
+    ("UL", "יוניליוור", "בריטניה", "europe", "צריכה", "UL", "LON:ULVR", 1, True),
+    ("GSK", "GSK", "בריטניה", "europe", "פארמה", "GSK", "LON:GSK", 2, True),
+    ("RIO", "ריו טינטו", "בריטניה", "europe", "כרייה", "RIO", "LON:RIO", 1, True),
+    ("BTI", "בריטיש אמריקן טובקו", "בריטניה", "europe", "טבק", "BTI", "LON:BATS", 1, True),
+    ("DEO", "דיאג'יו", "בריטניה", "europe", "משקאות", "DEO", "LON:DGE", 4, True),
+    ("NGG", "נשיונל גריד", "בריטניה", "europe", "חשמל", "NGG", "LON:NG", 5, True),
+    ("LYG", "לוידס", "בריטניה", "europe", "בנקים", "LYG", "LON:LLOY", 4, True),
+    ("BCS", "ברקליס", "בריטניה", "europe", "בנקים", "BCS", "LON:BARC", 4, True),
+    ("NWG", "נאטווסט", "בריטניה", "europe", "בנקים", "NWG", "LON:NWG", 2, True),
+    ("RELX", "RELX", "בריטניה", "europe", "מידע", "RELX", "LON:REL", 1, True),
+    ("VOD", "וודפון", "בריטניה", "europe", "תקשורת", "VOD", "LON:VOD", 10, True),
+    ("IHG", "IHG", "בריטניה", "europe", "תיירות", "IHG", "LON:IHG", 1, True),
+    ("RTO", "רנטוקיל", "בריטניה", "europe", "שירותים", "RTO", "LON:RTO", 5, True),
+    ("VALE", "וואלה", "ברזיל", "latam", "כרייה", "VALE", "BVMF:VALE3", 1, True),
+    ("PBR", "פטרובראס", "ברזיל", "latam", "אנרגיה", "PBR", "BVMF:PETR3", 2, True),
+    ("ITUB", "איטאו", "ברזיל", "latam", "בנקים", "ITUB", "BVMF:ITUB4", 1, True),
+    ("BBD", "בראדסקו", "ברזיל", "latam", "בנקים", "BBD", "BVMF:BBDC4", 1, True),
+    ("ABEV", "אמבב", "ברזיל", "latam", "משקאות", "ABEV", "BVMF:ABEV3", 1, True),
+    ("SBS", "סבספ", "ברזיל", "latam", "מים", "SBS", "BVMF:SBSP3", 1, True),
+    ("SUZ", "סוזאנו", "ברזיל", "latam", "נייר", "SUZ", "BVMF:SUZB3", 1, True),
+    ("GGB", "גרדאו", "ברזיל", "latam", "פלדה", "GGB", "BVMF:GGBR4", 1, True),
+    ("AMX", "אמריקה מוביל", "מקסיקו", "latam", "תקשורת", "AMX", "BMV:AMXB", 20, True),
+    ("FMX", "FEMSA", "מקסיקו", "latam", "צריכה", "FMX", "BMV:FEMSAUBD", 10, True),
+    ("CX", "סמקס", "מקסיקו", "latam", "בנייה", "CX", "BMV:CEMEXCPO", 10, True),
+    ("ASR", "ASUR", "מקסיקו", "latam", "תעופה", "ASR", "BMV:ASURB", 10, True),
+    ("PAC", "GAP", "מקסיקו", "latam", "תעופה", "PAC", "BMV:GAPB", 10, True),
+    ("GFI", "גולד פילדס", "דרום אפריקה", "latam", "כרייה", "GFI", "JSE:GFI", 1, True),
+    ("SBSW", "סיבניי-סטילווטר", "דרום אפריקה", "latam", "כרייה", "SBSW", "JSE:SSW", 4, True),
+    ("HMY", "הרמוני גולד", "דרום אפריקה", "latam", "כרייה", "HMY", "JSE:HAR", 1, True),
+    ("RY", "רויאל בנק", "קנדה", "canada", "בנקים", "RY", "TSE:RY", 1, True),
+    ("TD", "TD", "קנדה", "canada", "בנקים", "TD", "TSE:TD", 1, True),
+    ("BNS", "סקוטיהבנק", "קנדה", "canada", "בנקים", "BNS", "TSE:BNS", 1, True),
+    ("BMO", "BMO", "קנדה", "canada", "בנקים", "BMO", "TSE:BMO", 1, True),
+    ("CM", "CIBC", "קנדה", "canada", "בנקים", "CM", "TSE:CM", 1, True),
+    ("SHOP", "שופיפיי", "קנדה", "canada", "תוכנה", "SHOP", "TSE:SHOP", 1, True),
+    ("ENB", "אנברידג'", "קנדה", "canada", "אנרגיה", "ENB", "TSE:ENB", 1, True),
+    ("CNQ", "קנדיאן נאצ'רל", "קנדה", "canada", "אנרגיה", "CNQ", "TSE:CNQ", 1, True),
+    ("SU", "סאנקור", "קנדה", "canada", "אנרגיה", "SU", "TSE:SU", 1, True),
+    ("CVE", "סנובוס", "קנדה", "canada", "אנרגיה", "CVE", "TSE:CVE", 1, True),
+    ("TRP", "TC אנרג'י", "קנדה", "canada", "אנרגיה", "TRP", "TSE:TRP", 1, True),
+    ("IMO", "אימפריאל אויל", "קנדה", "canada", "אנרגיה", "IMO", "TSE:IMO", 1, True),
+    ("CP", "קנדיאן פסיפיק", "קנדה", "canada", "רכבות", "CP", "TSE:CP", 1, True),
+    ("CNI", "קנדיאן נשיונל", "קנדה", "canada", "רכבות", "CNI", "TSE:CNR", 1, True),
+    ("TRI", "תומסון רויטרס", "קנדה", "canada", "מידע", "TRI", "TSE:TRI", 1, True),
+    ("BN", "ברוקפילד", "קנדה", "canada", "השקעות", "BN", "TSE:BN", 1, True),
+    ("BAM", "ברוקפילד AM", "קנדה", "canada", "השקעות", "BAM", "TSE:BAM", 1, True),
+    ("MFC", "מניולייף", "קנדה", "canada", "ביטוח", "MFC", "TSE:MFC", 1, True),
+    ("SLF", "סאן לייף", "קנדה", "canada", "ביטוח", "SLF", "TSE:SLF", 1, True),
+    ("NTR", "נוטריין", "קנדה", "canada", "כימיקלים", "NTR", "TSE:NTR", 1, True),
+    ("CCJ", "קאמקו", "קנדה", "canada", "אורניום", "CCJ", "TSE:CCO", 1, True),
+    ("AEM", "אגניקו איגל", "קנדה", "canada", "זהב", "AEM", "TSE:AEM", 1, True),
+    ("WPM", "ויטון", "קנדה", "canada", "זהב", "WPM", "TSE:WPM", 1, True),
+    ("FNV", "פרנקו-נבאדה", "קנדה", "canada", "זהב", "FNV", "TSE:FNV", 1, True),
+    ("B", "בריק", "קנדה", "canada", "זהב", "B", "TSE:ABX", 1, True),
+    ("TECK", "טק", "קנדה", "canada", "כרייה", "TECK", "TSE:TECK.B", 1, True),
+    ("GIB", "CGI", "קנדה", "canada", "תוכנה", "GIB", "TSE:GIB.A", 1, True),
+    ("QSR", "רסטורנט ברנדס", "קנדה", "canada", "מסעדנות", "QSR", "TSE:QSR", 1, True),
+    ("WCN", "ווייסט קונקשנס", "קנדה", "canada", "שירותים", "WCN", "TSE:WCN", 1, True),
+    ("BCE", "BCE", "קנדה", "canada", "תקשורת", "BCE", "TSE:BCE", 1, True),
+    ("TU", "טלוס", "קנדה", "canada", "תקשורת", "TU", "TSE:T", 1, True),
+    ("FTS", "פורטיס", "קנדה", "canada", "חשמל", "FTS", "TSE:FTS", 1, True),
+    ("MGA", "מגנה", "קנדה", "canada", "רכב", "MGA", "TSE:MG", 1, True),
+    ("SSNLF", "סמסונג", "קוריאה", "asia", "אלקטרוניקה", "OTCMKTS:SSNLF", "KRX:005930", 1, False),
+    ("TCEHY", "טנסנט", "סין", "asia", "אינטרנט", "OTCMKTS:TCEHY", "HKG:0700", 1, False),
+    ("MPNGY", "מייטואן", "סין", "asia", "אינטרנט", "OTCMKTS:MPNGY", "HKG:3690", 2, False),
+    ("XIACY", "שיאומי", "סין", "asia", "אלקטרוניקה", "OTCMKTS:XIACY", "HKG:1810", 5, False),
+    ("BYDDY", "BYD", "סין", "asia", "רכב", "OTCMKTS:BYDDY", "HKG:1211", 1, False),
+    ("PNGAY", "פינג אן", "סין", "asia", "ביטוח", "OTCMKTS:PNGAY", "HKG:2318", 2, False),
+    ("AAGIY", "AIA", "הונג קונג", "asia", "ביטוח", "OTCMKTS:AAGIY", "HKG:1299", 4, False),
+    ("IDCBY", "ICBC", "סין", "asia", "בנקים", "OTCMKTS:IDCBY", "HKG:1398", 20, False),
+    ("CSLLY", "CSL", "אוסטרליה", "asia", "ביוטק", "OTCMKTS:CSLLY", "ASX:CSL", 0.25, False),
+    ("NSRGY", "נסטלה", "שווייץ", "europe", "מזון", "OTCMKTS:NSRGY", "SWX:NESN", 1, True),
+    ("RHHBY", "רוש", "שווייץ", "europe", "פארמה", "OTCMKTS:RHHBY", "SWX:RO", 0.125, True),
+    ("ZURVY", "ציריך ביטוח", "שווייץ", "europe", "ביטוח", "OTCMKTS:ZURVY", "SWX:ZURN", 0.05, True),
+    ("CFRUY", "ריש'מון", "שווייץ", "europe", "יוקרה", "OTCMKTS:CFRUY", "SWX:CFR", 0.1, True),
+    ("HCMLY", "הולסים", "שווייץ", "europe", "בנייה", "OTCMKTS:HCMLY", "SWX:HOLN", 0.2, True),
+    ("LVMUY", "LVMH", "צרפת", "europe", "יוקרה", "OTCMKTS:LVMUY", "EPA:MC", 0.2, True),
+    ("HESAY", "הרמס", "צרפת", "europe", "יוקרה", "OTCMKTS:HESAY", "EPA:RMS", 0.02, True),
+    ("LRLCY", "לוריאל", "צרפת", "europe", "צריכה", "OTCMKTS:LRLCY", "EPA:OR", 0.2, True),
+    ("EADSY", "איירבוס", "צרפת", "europe", "תעופה", "OTCMKTS:EADSY", "EPA:AIR", 0.25, True),
+    ("SBGSY", "שניידר", "צרפת", "europe", "תעשייה", "OTCMKTS:SBGSY", "EPA:SU", 0.2, True),
+    ("AXAHY", "AXA", "צרפת", "europe", "ביטוח", "OTCMKTS:AXAHY", "EPA:CS", 1, True),
+    ("BNPQY", "BNP", "צרפת", "europe", "בנקים", "OTCMKTS:BNPQY", "EPA:BNP", 0.5, True),
+    ("SAFRY", "ספרן", "צרפת", "europe", "תעופה", "OTCMKTS:SAFRY", "EPA:SAF", 0.25, True),
+    ("ESLOY", "אסילור לוקסוטיקה", "צרפת", "europe", "צריכה", "OTCMKTS:ESLOY", "EPA:EL", 0.5, True),
+    ("AIQUY", "אייר ליקיד", "צרפת", "europe", "כימיקלים", "OTCMKTS:AIQUY", "EPA:AI", 0.2, True),
+    ("SIEGY", "סימנס", "גרמניה", "europe", "תעשייה", "OTCMKTS:SIEGY", "ETR:SIE", 0.5, True),
+    ("ALIZY", "אליאנץ", "גרמניה", "europe", "ביטוח", "OTCMKTS:ALIZY", "ETR:ALV", 0.1, True),
+    ("DTEGY", "דויטשה טלקום", "גרמניה", "europe", "תקשורת", "OTCMKTS:DTEGY", "ETR:DTE", 1, True),
+    ("MBGYY", "מרצדס", "גרמניה", "europe", "רכב", "OTCMKTS:MBGYY", "ETR:MBG", 0.25, True),
+    ("BMWKY", "BMW", "גרמניה", "europe", "רכב", "OTCMKTS:BMWKY", "ETR:BMW", 0.333, True),
+    ("VWAGY", "פולקסווגן", "גרמניה", "europe", "רכב", "OTCMKTS:VWAGY", "ETR:VOW3", 0.1, True),
+    ("BASFY", "BASF", "גרמניה", "europe", "כימיקלים", "OTCMKTS:BASFY", "ETR:BAS", 0.25, True),
+    ("BAYRY", "באייר", "גרמניה", "europe", "פארמה", "OTCMKTS:BAYRY", "ETR:BAYN", 0.25, True),
+    ("MURGY", "מינכן רה", "גרמניה", "europe", "ביטוח", "OTCMKTS:MURGY", "ETR:MUV2", 0.02, True),
+    ("IFNNY", "אינפיניאון", "גרמניה", "europe", "שבבים", "OTCMKTS:IFNNY", "ETR:IFX", 1, True),
+    ("PROSY", "פרוסוס", "הולנד", "europe", "אינטרנט", "OTCMKTS:PROSY", "AMS:PRX", 0.2, True),
+    ("ADYEY", "אדיין", "הולנד", "europe", "תשלומים", "OTCMKTS:ADYEY", "AMS:ADYEN", 0.01, True),
+    ("IBDRY", "איברדרולה", "ספרד", "europe", "חשמל", "OTCMKTS:IBDRY", "BME:IBE", 4, True),
+    ("IDEXY", "אינדיטקס", "ספרד", "europe", "אופנה", "OTCMKTS:IDEXY", "BME:ITX", 0.25, True),
+    ("ENLAY", "אנל", "איטליה", "europe", "חשמל", "OTCMKTS:ENLAY", "BIT:ENEL", 1, True),
+    ("ISNPY", "אינטזה", "איטליה", "europe", "בנקים", "OTCMKTS:ISNPY", "BIT:ISP", 6, True),
+    ("UNCRY", "יוניקרדיט", "איטליה", "europe", "בנקים", "OTCMKTS:UNCRY", "BIT:UCG", 0.5, True),
+    ("ATLKY", "אטלס קופקו", "שוודיה", "europe", "תעשייה", "OTCMKTS:ATLKY", "STO:ATCO-A", 1, True),
+    ("VLVLY", "וולוו", "שוודיה", "europe", "רכב", "OTCMKTS:VLVLY", "STO:VOLV-B", 1, True),
+    ("DSDVY", "DSV", "דנמרק", "europe", "לוגיסטיקה", "OTCMKTS:DSDVY", "CPH:DSV", 0.5, True),
+    ("GLNCY", "גלנקור", "בריטניה", "europe", "כרייה", "OTCMKTS:GLNCY", "LON:GLEN", 2, True),
+    ("RYCEY", "רולס-רויס", "בריטניה", "europe", "תעופה", "OTCMKTS:RYCEY", "LON:RR", 1, True),
+    ("BAESY", "BAE", "בריטניה", "europe", "ביטחון", "OTCMKTS:BAESY", "LON:BA", 4, True),
+    ("TSCDY", "טסקו", "בריטניה", "europe", "קמעונאות", "OTCMKTS:TSCDY", "LON:TSCO", 3, True),
+    ("CMPGY", "קומפס", "בריטניה", "europe", "שירותים", "OTCMKTS:CMPGY", "LON:CPG", 1, True),
+    ("NGLOY", "אנגלו אמריקן", "בריטניה", "europe", "כרייה", "OTCMKTS:NGLOY", "LON:AAL", 0.5, True),
 ]
-SUBUNIT = {"ILA": ("ILS", 100), "GBp": ("GBP", 100), "GBX": ("GBP", 100), "ZAc": ("ZAR", 100)}
-FX = ["ILS", "TWD", "EUR", "DKK", "CHF", "GBP", "HKD", "INR", "AUD", "BRL"]
+GROUPS = {"il": "ישראל", "asia": "אסיה ואוסטרליה", "europe": "אירופה", "latam": "אמריקה הלטינית ואפריקה", "canada": "קנדה"}
+SUBUNIT = {"ILA": ("ILS", 100), "GBp": ("GBP", 100), "GBX": ("GBP", 100), "ZAc": ("ZAR", 100), "ZAC": ("ZAR", 100)}
+FX = ["ILS", "TWD", "KRW", "HKD", "INR", "AUD", "EUR", "CHF", "DKK", "SEK", "GBP", "BRL", "MXN", "ZAR", "CAD"]
 # Prices come from a Google Sheet with GOOGLEFINANCE formulas, published read-only. One request per scan, no quota.
 SHEET_ID = os.environ.get("ARB_SHEET_ID") or "16MjnlJOZPTQ76nIQVumI_CXLP3IpAtHGiyyOEma58yg"
-SHEET_URL = "https://docs.google.com/spreadsheets/d/{id}/export?format=csv&gid=0"
-# Yahoo-style symbol (used in PAIRS) -> Google Finance ticker. Tokyo is missing: GOOGLEFINANCE returns #N/A for it.
-GOOGLE = {
-    "TEVA.TA": "TLV:TEVA", "ESLT.TA": "TLV:ESLT", "NICE.TA": "TLV:NICE", "ICL.TA": "TLV:ICL", "TSEM.TA": "TLV:TSEM",
-    "NVMI.TA": "TLV:NVMI", "CAMT.TA": "TLV:CAMT", "ORA.TA": "TLV:ORA", "ENLT.TA": "TLV:ENLT",
-    "2330.TW": "TPE:2330", "ASML.AS": "AMS:ASML", "SAP.DE": "ETR:SAP", "NOVO-B.CO": "CPH:NOVO-B", "NOVN.SW": "SWX:NOVN",
-    "AZN.L": "LON:AZN", "SHEL.L": "LON:SHEL", "BP.L": "LON:BP", "HSBA.L": "LON:HSBA", "ULVR.L": "LON:ULVR",
-    "9988.HK": "HKG:9988", "9618.HK": "HKG:9618", "9888.HK": "HKG:9888",
-    "INFY.NS": "NSE:INFY", "HDFCBANK.NS": "NSE:HDFCBANK", "ICICIBANK.NS": "NSE:ICICIBANK",
-    "BHP.AX": "ASX:BHP", "VALE3.SA": "BVMF:VALE3", "PETR3.SA": "BVMF:PETR3",
-}
-RATIO_SUSPECT = 25.0   # a gap this large means a wrong ratio or bad data, never sentiment
+SHEET_URL = "https://docs.google.com/spreadsheets/d/{id}/export?format=csv&gid=1001"  # the "prices" tab
+# GOOGLEFINANCE "tradetime" is the exchange's own wall-clock time; these turn it into real UTC
+EXCHANGE_TZ = {"": "America/New_York", "OTCMKTS": "America/New_York", "TLV": "Asia/Jerusalem", "TPE": "Asia/Taipei",
+               "KRX": "Asia/Seoul", "HKG": "Asia/Hong_Kong", "NSE": "Asia/Kolkata", "ASX": "Australia/Sydney",
+               "LON": "Europe/London", "HEL": "Europe/Helsinki", "BVMF": "America/Sao_Paulo", "BMV": "America/Mexico_City",
+               "JSE": "Africa/Johannesburg", "TSE": "America/Toronto"}
+STALE_DAYS = 4         # an over-the-counter quote this old is no price at all
+RATIO_SUSPECT = 30.0   # a gap this large means a wrong ratio or bad data, never sentiment (TSMC alone runs 10-20%)
 SYNC_MINUTES = 60      # both prices within this window -> a true like-for-like comparison
 LIVE_MINUTES = 45      # Google's data is delayed up to ~20 minutes; a trade newer than this means the market is open
 HISTORY_DAYS = 60
@@ -79,8 +225,8 @@ def sheet_rows() -> list:
     """The sheet layout, also used to build it: symbol, Google ticker, then formulas for price, currency, trade time
     (Unix seconds, the sheet's time zone is UTC) and the previous close."""
     rows = []
-    for sym in [s for pr in PAIRS for s in (pr[4], pr[5])]:
-        rows.append([sym, GOOGLE.get(sym, sym)])
+    for sym in [s for pr in PAIRS for s in (pr[5], pr[6])]:
+        rows.append([sym, sym])
     for c in FX:
         rows.append([f"{c}=X", f"CURRENCY:USD{c}"])
     out = [["symbol", "google", "price", "currency", "time", "prev"]]
@@ -90,6 +236,16 @@ def sheet_rows() -> list:
                     f'=IFERROR(ROUND((GOOGLEFINANCE(B{n},"tradetime")-DATE(1970,1,1))*86400),"")' if not g.startswith("CURRENCY:") else "",
                     f'=IFERROR(GOOGLEFINANCE(B{n},"closeyest"),"")' if not g.startswith("CURRENCY:") else ""])
     return out
+
+
+def _to_utc(sym: str, wall: float) -> float:
+    prefix = sym.split(":", 1)[0] if ":" in sym else ""
+    zone = EXCHANGE_TZ.get(prefix, "Europe/Paris")  # AMS, ETR, EPA, BIT, EBR, BME, SWX, CPH, STO
+    try:
+        naive = datetime.fromtimestamp(wall, tz=timezone.utc).replace(tzinfo=None)
+        return naive.replace(tzinfo=ZoneInfo(zone)).timestamp()
+    except Exception:  # noqa: BLE001 - no time zone data: keep the raw value
+        return wall
 
 
 def _fetch_sheet() -> tuple:
@@ -113,7 +269,7 @@ def _fetch_sheet() -> tuple:
         if price <= 0:
             continue
         try:
-            ts = float(ts.replace(",", "")) if ts else (now if sym.endswith("=X") else None)
+            ts = _to_utc(sym, float(ts.replace(",", ""))) if ts else (now if sym.endswith("=X") else None)
         except ValueError:
             ts = None
         try:
@@ -143,7 +299,7 @@ def run(prev_dir: Path, out_dir: Path, key: bytes, encrypt, decrypt, log=print) 
     now_dt = datetime.now(timezone.utc)
     now = now_dt.timestamp()
 
-    symbols = [s for pr in PAIRS for s in (pr[4], pr[5])] + [f"{c}=X" for c in FX]
+    symbols = [s for pr in PAIRS for s in (pr[5], pr[6])] + [f"{c}=X" for c in FX]
     fresh, status = _fetch_sheet()
     cache.update(fresh)
     cache = {s: c for s, c in cache.items() if s in set(symbols)}
@@ -156,10 +312,10 @@ def run(prev_dir: Path, out_dir: Path, key: bytes, encrypt, decrypt, log=print) 
         return c["price"] if c and c.get("price") else None
 
     pairs, today = [], now_dt.strftime("%Y-%m-%d")
-    for pid, he, country, sector, us_sym, home_sym, ratio, overlap in PAIRS:
+    for pid, he, country, group, sector, us_sym, home_sym, ratio, overlap in PAIRS:
         us, home = cache.get(us_sym), cache.get(home_sym)
-        row = {"id": pid, "he": he, "country": country, "sector": sector, "ratio": ratio, "overlap": overlap,
-               "us_sym": us_sym, "home_sym": home_sym}
+        row = {"id": pid, "he": he, "country": country, "group": group, "sector": sector, "ratio": ratio, "overlap": overlap,
+               "otc": us_sym.startswith("OTCMKTS:"), "us_sym": us_sym, "home_sym": home_sym}
         if not us or not home:
             row["warn"] = "אין נתונים"
             pairs.append(row)
@@ -180,7 +336,10 @@ def run(prev_dir: Path, out_dir: Path, key: bytes, encrypt, decrypt, log=print) 
                    home_chg=round((home["price"] / home["prev"] - 1) * 100, 2) if home.get("prev") else None,
                    parity_usd=round(parity_usd, 4), parity_local=round(us["price"] / ratio * rate, 4),
                    gap=round(gap, 2), synced=synced)
-        if abs(gap) > RATIO_SUSPECT:
+        oldest = min(us.get("time") or now, home.get("time") or now)
+        if now - oldest > STALE_DAYS * 86400:
+            row["warn"] = "המחיר לא התעדכן מאז " + datetime.fromtimestamp(oldest, tz=timezone.utc).strftime("%d.%m.%Y") + ": כמעט אין מסחר"
+        elif abs(gap) > RATIO_SUSPECT:
             row["warn"] = "פער חריג: ייתכן יחס המרה שגוי"
         else:
             # one value a day: the last like-for-like reading, or for markets that never overlap, the latest one
