@@ -23,6 +23,7 @@ from urllib.parse import urljoin, urlparse
 import base64
 import calendar
 import hashlib
+import html as htmllib
 import json
 import os
 import re
@@ -188,6 +189,7 @@ SYSTEM_PROMPT = """You are the news filter for a professional institutional equi
 Only genuinely valuable, company-specific NEW information may reach the investor. When in doubt, reject.
 An item whose Source is "הודעה רשמית" is the company's own press release: it is about the company by definition, so judge only how much it matters to an investor - a results release, guidance, a deal, a major contract or a CEO change scores high; marketing, sponsorships, awards, product tips, community and holiday posts score 1-2.
 An item whose Source is "הודעה לעיתונות" is a press release from a newswire (PR Newswire, Business Wire, GlobeNewswire, Newsfile): it is usually the company's own announcement, but it can also be another firm's release that only mentions the company (a partner, a customer, an ETF on its shares) - set about_company to false for those unless the news genuinely changes something for the company.
+An item whose Source is "SEC filing" is the company's own filing with the SEC; its Excerpt is the filing text. Rate it by what it actually discloses, exactly like news: results, guidance, a deal, a CEO/CFO change score high; routine notices (buyback transactions already announced, share-count or voting-rights updates, meeting notices, a prospectus supplement for an ordinary note issue, a director's routine share dealing) score 2. Its "he" must state the concrete subject with the key numbers in Hebrew - never just "the company filed a report". It is a duplicate only when a RECENT headline already reported the same facts.
 A story that is old by its own wording - it reports a month, quarter or event clearly in the past relative to TODAY - is not news: score 1.
 Repeating a story he was already told is the worst outcome of all: a miss costs him one headline, a repeat costs him trust.
 
@@ -624,13 +626,16 @@ class Scan:
                 desc = (raw if isinstance(raw, str) else ", ".join(raw)) or "דיווח מיידי"
                 url = f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{acc.replace('-', '')}/{docs[i]}"
                 score, he = sec_rate(forms[i], desc)
+                excerpt = sec_excerpt(cik, acc, docs[i], forms[i]) if forms[i] in ("8-K", "6-K") else ""
                 try:
                     pub = datetime.fromisoformat((accepted[i] if i < len(accepted) else "").replace("Z", "+00:00"))
                     pub = pub if pub.tzinfo else pub.replace(tzinfo=timezone.utc)
                 except (ValueError, TypeError):
                     pub = datetime.strptime(dates[i], "%Y-%m-%d").replace(tzinfo=timezone.utc)
-                self.add(ticker, "sec", "SEC EDGAR", f"SEC Filing {forms[i]} ({dates[i]})", f"פריטי דיווח: {desc}", url, pub)
-                self.items[-1].update(he=he, sec_score=score)
+                self.add(ticker, "sec", "SEC EDGAR", f"SEC Filing {forms[i]} ({dates[i]})", he, url, pub)
+                self.items[-1].update(he=he, sec_score=score, sec_items=desc)
+                if excerpt:
+                    self.items[-1]["excerpt"] = excerpt
         except (requests.RequestException, ValueError):
             self.errors += 1
 
@@ -693,6 +698,57 @@ ITEM_HE = {
     "7.01": "גילוי לציבור (Reg FD)", "8.01": "אירוע אחר", "9.01": "דוחות ונספחים",
 }
 SEC_HIGH = {"1.01", "1.02", "1.03", "2.01", "2.02", "2.05", "2.06", "3.01", "4.01", "5.02"}
+
+
+SEC_BOILER = re.compile(
+    r"(indicate by check mark|securities exchange act|commission file|form 20-f|form 40-f|pursuant to rule|"
+    r"emerging growth|incorporation|i\.r\.s\. employer|address of principal|registrant's telephone|"
+    r"title of each class|trading symbol|name of each exchange|check the appropriate box|former name)", re.I)
+
+
+def _html_text(raw: str) -> str:
+    raw = re.sub(r"(?is)<(script|style|head|ix:header)[^>]*>.*?</\1>", " ", raw)
+    raw = re.sub(r"(?i)<br\s*/?>|</(p|div|tr|li|h\d|table)>", "\n", raw)
+    txt = htmllib.unescape(re.sub(r"<[^>]+>", " ", raw))
+    txt = re.sub(r"[ \t\xa0\u200b]+", " ", txt)
+    return "\n".join(l.strip() for l in txt.splitlines() if l.strip())
+
+
+def _filing_body(txt: str, form: str) -> str:
+    """The part of a filing that says something: the Item sections of an 8-K, the content after a 6-K cover page."""
+    if form == "8-K":
+        m = re.search(r"\bItem\s+[1-8]\.\d\d\b", txt, re.I)
+        txt = txt[m.start():] if m else txt
+    else:
+        lines = txt.splitlines()
+        last = max([n for n, l in enumerate(lines[:80]) if SEC_BOILER.search(l)] or [-1])
+        txt = "\n".join(lines[last + 1:])
+    txt = re.split(r"\n\s*SIGNATURES?\s*\n", txt, maxsplit=1, flags=re.I)[0]
+    lines = [l for l in txt.splitlines() if not SEC_BOILER.search(l) and not re.fullmatch(r"[\W\d_]{0,4}|exhibit\s*(no\.?|number)?|description", l, re.I)]
+    return " ".join(lines)
+
+
+def sec_excerpt(cik: str, acc: str, primary: str, form: str, limit: int = 1600) -> str:
+    """A short text excerpt of a filing: its main document and its first press-release exhibit (EX-99)."""
+    base = f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{acc.replace('-', '')}/"
+    parts = []
+    try:
+        r = requests.get(base + primary, headers=SEC_HEADERS, timeout=15)
+        if r.status_code == 200:
+            parts.append(_filing_body(_html_text(r.text), form)[:900])
+        time.sleep(0.15)
+        r = requests.get(base + "index.json", headers=SEC_HEADERS, timeout=15)
+        names = [it.get("name", "") for it in (r.json().get("directory", {}).get("item", []) if r.status_code == 200 else [])]
+        ex = [n for n in names if re.search(r"(ex|dex)[-_]?99", n, re.I) and n.lower().endswith((".htm", ".html", ".txt"))]
+        if ex:
+            time.sleep(0.15)
+            r = requests.get(base + sorted(ex)[0], headers=SEC_HEADERS, timeout=15)
+            if r.status_code == 200:
+                parts.append("EXHIBIT: " + " ".join(_html_text(r.text).splitlines())[:900])
+    except (requests.RequestException, ValueError):
+        pass
+    text = " | ".join(p for p in parts if p.strip())
+    return re.sub(r"\s+", " ", text)[:limit]
 
 
 def sec_rate(form: str, items: str) -> tuple:
@@ -963,13 +1019,21 @@ def feedback_block(learned: dict) -> str:
     return "\n\n".join(parts)
 
 
+def _sec_fallback(it: dict) -> None:
+    score = it.get("sec_score", 5)
+    it.pop("excerpt", None)
+    it.update(ai_score=score, ai_category="filing", ai_keep=1 if score >= min(AI_MIN_SCORE, 4) else 0)
+
+
 def classify(items: List[dict], recent: Dict[str, List[str]], paused: bool = False) -> tuple:
     """Rates every item. Returns (stats, unrated) - unrated news waits for the next scan."""
     pending, unrated = [], []
     for it in items:
         if it["kind"] == "sec":
-            score = it.get("sec_score", 5)
-            it.update(ai_score=score, ai_category="filing", ai_keep=1 if score >= min(AI_MIN_SCORE, 4) else 0)
+            if it.get("excerpt") and AI_API_KEY and not paused:
+                pending.append(it)
+            else:
+                _sec_fallback(it)
             continue
         low = f"{it['headline']} {it['source']}".lower()
         if any(re.search(p, low) for p in JUNK_PATTERNS) or _junk_source(it):
@@ -995,7 +1059,8 @@ def classify(items: List[dict], recent: Dict[str, List[str]], paused: bool = Fal
             continue
         tickers = sorted({it["ticker"] for it in chunk})
         lines = [f"[{n}] Company: {WATCHLIST[it['ticker']]['name']} ({it['ticker']}) | Published: {(it.get('published') or 'unknown')[:16]}"
-                 f" | Headline: {it['headline']} | Source: {it['source']}" for n, it in enumerate(chunk)]
+                 + (f" | Headline: {it['he']} | Source: SEC filing | Excerpt: {it['excerpt']}" if it["kind"] == "sec" else
+                    f" | Headline: {it['headline']} | Source: {it['source']}") for n, it in enumerate(chunk)]
         rec = [f"{t}: " + " || ".join(recent.get(t, [])[:10]) for t in tickers if recent.get(t)]
         user = f"TODAY (UTC): {datetime.now(timezone.utc):%Y-%m-%d %H:%M}\n\nITEMS:\n" + "\n".join(lines) + "\n\nRECENT headlines already delivered:\n" + ("\n".join(rec) or "(none)")
         out = ai_call(user, system=SYSTEM_PROMPT + FEEDBACK_BLOCK)
@@ -1028,6 +1093,7 @@ def classify(items: List[dict], recent: Dict[str, List[str]], paused: bool = Fal
             if dup and about:
                 cat = "duplicate"
             it.update(ai_score=score, ai_category=cat, ai_keep=1 if keep else 0)
+            it.pop("excerpt", None)
             he, why = str(r.get("he") or "").strip(), str(r.get("why") or "").strip()
             if keep and he:
                 it["he"] = he[:200]
@@ -1037,6 +1103,9 @@ def classify(items: List[dict], recent: Dict[str, List[str]], paused: bool = Fal
                 recent.setdefault(it["ticker"], []).insert(0, it["headline"])
         if start + size < len(pending) and not (AI_STATE["daily_quota"] or AI_STATE["rate_limited"]):
             time.sleep(15)  # free tiers allow only a few requests per minute
+    for it in [u for u in unrated if u["kind"] == "sec"]:  # a filing never waits: without the AI it keeps the rule-based title
+        unrated.remove(it)
+        _sec_fallback(it)
     label = AI_MODEL if (ok_any or not pending) else f"{AI_MODEL} · לא הגיב"
     if AI_STATE["daily_quota"]:
         label = "מכסת AI נוצלה"
