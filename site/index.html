@@ -690,10 +690,29 @@ body.votes-unsaved .wa-learn-btn { color:#d93a3a; }
 .login-install { display:block; margin-top:16px; font-size:14px; color:#008069; text-decoration:none; }
 .login-install[hidden] { display:none; }
 .wa-install-ov { position:fixed; inset:0; z-index:100; background:rgba(11,20,26,.45); display:flex; align-items:center; justify-content:center; padding:20px; }
-.wa-install-card { background:#fff; border-radius:14px; padding:20px 22px; max-width:380px; width:100%; direction:rtl; text-align:right; box-shadow:0 8px 30px rgba(0,0,0,.25); }
+.wa-install-card { background:#fff; border-radius:14px; padding:20px 22px 0; max-width:380px; width:100%; direction:rtl; text-align:right; box-shadow:0 8px 30px rgba(0,0,0,.25);
+  max-height:calc(100vh - 40px); max-height:calc(100dvh - 40px); overflow-y:auto; overscroll-behavior:contain; }
+.wa-install-card > :last-child { margin-bottom:0; }
+/* the page itself never scrolls: only the lists inside it, so the headers and back buttons stay on screen */
+html.bz-lock, html.bz-lock body { height:100%; overflow:hidden; overscroll-behavior:none; }
+html.bz-lock #artifact-root { min-height:0 !important; height:100vh; height:100dvh; overflow:hidden; }
+html.bz-lock .wa-shell { position:fixed !important; inset:0; }
+.wa-chat-threads-viewport, .wa-contact-list, .wa-fpanel, .bz-sheet { overscroll-behavior:contain; }
+.bz-top { position:sticky; top:0; z-index:2; background:#fff; display:flex; align-items:center; justify-content:flex-end;
+  padding:6px 10px 0; min-height:30px; }
+.bz-top .bz-grab { position:absolute; top:8px; left:50%; transform:translateX(-50%); margin:0; }
+.bz-x { border:0; background:#f0f2f5; color:#3b4a54; border-radius:16px; padding:5px 12px; font-size:14px; cursor:pointer; }
+.wa-share-btn { border:0; background:transparent; cursor:pointer; padding:0 6px; font-size:13px; line-height:22px; color:#54656f;
+  border-radius:12px; display:inline-flex; align-items:center; gap:3px; }
+.wa-share-btn:hover { background:#f0f2f5; }
+.wa-share-btn svg { width:16px; height:16px; fill:currentColor; }
+.wa-msg-meta .wa-share-btn { margin-inline-end:4px; }
+.bz-share-pre { white-space:pre-wrap; font-size:13px; color:#3b4a54; background:#f0f2f5; border-radius:8px; padding:8px 10px; margin:4px 0 10px;
+  max-height:30vh; overflow-y:auto; unicode-bidi:plaintext; }
 .wa-install-card h3 { margin:0 0 10px; font-size:18px; color:#111b21; }
 .wa-install-card ol { margin:0 0 16px; padding-inline-start:20px; color:#3b4a54; font-size:15px; line-height:1.6; }
-.wa-install-close { width:100%; border:0; border-radius:10px; background:#00a884; color:#fff; padding:10px; font-size:16px; cursor:pointer; }
+.wa-install-close { width:100%; border:0; border-radius:10px; background:#00a884; color:#fff; padding:10px; font-size:16px; cursor:pointer;
+  position:sticky; bottom:0; margin:8px 0 16px; box-shadow:0 -10px 12px #fff; }
 .wa-live-tools { display:flex; gap:2px; align-items:center; }
 .wa-live-btn { border:0; background:transparent; cursor:pointer; color:#54656f; border-radius:50%; width:38px; height:38px;
   display:inline-flex; align-items:center; justify-content:center; position:relative; font:inherit; text-decoration:none; }
@@ -894,6 +913,27 @@ body.votes-unsaved .wa-learn-btn { color:#d93a3a; }
     var l = document.getElementById("login-install"); if (l) l.hidden = true;
     var b = document.getElementById("wa-install-btn"); if (b) b.style.display = "none";
   }
+  var navStack = [], navSkip = 0;
+  function navOpen(close) {
+    var e = { close: close }; navStack.push(e);
+    try { history.pushState({ bz: navStack.length }, ""); } catch (x) {}
+    return function () {
+      var i = navStack.indexOf(e); if (i < 0) return;
+      navStack.splice(i, 1); navSkip++; try { history.back(); } catch (x) { navSkip--; }
+    };
+  }
+  window.addEventListener("popstate", function () {
+    if (navSkip > 0) { navSkip--; return; }
+    var e = navStack.pop(); if (e) e.close();
+  });
+  function cardOverlay(card) {
+    var ov = el("div", "wa-install-ov"), done;
+    function close() { if (!ov.parentNode) return; ov.remove(); done(); }
+    done = navOpen(function () { ov.remove(); });
+    ov.addEventListener("click", function (e) { if (e.target === ov) close(); });
+    ov.appendChild(card); document.body.appendChild(ov);
+    return close;
+  }
   function installHelp() {
     var ua = navigator.userAgent || "", t, steps;
     var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
@@ -930,13 +970,12 @@ body.votes-unsaved .wa-learn-btn { color:#d93a3a; }
       t = "התקנה כאפליקציה";
       steps = ["פתח את הכתובת ב-Chrome, Edge או Safari ובחר בתפריט \"הוספה למסך הבית\" או \"התקנה\"."];
     }
-    var ov = el("div", "wa-install-ov"), card = el("div", "wa-install-card");
+    var card = el("div", "wa-install-card");
     card.appendChild(el("h3", null, t));
     var ol = el("ol"); steps.forEach(function (s) { ol.appendChild(el("li", null, s)); }); card.appendChild(ol);
     var x = el("button", "wa-install-close", "הבנתי"); x.type = "button";
-    x.addEventListener("click", function () { ov.remove(); });
-    ov.addEventListener("click", function (e) { if (e.target === ov) ov.remove(); });
-    card.appendChild(x); ov.appendChild(card); document.body.appendChild(ov);
+    card.appendChild(x);
+    var close = cardOverlay(card); x.addEventListener("click", close);
   }
   function doInstall(ev) {
     if (ev) ev.preventDefault();
@@ -1002,11 +1041,24 @@ body.votes-unsaved .wa-learn-btn { color:#d93a3a; }
       document.getElementById("artifact-root").innerHTML = html;
       login.hidden = true;
       if (typeof initWaUI === "function") initWaUI();
+      document.documentElement.classList.add("bz-lock");
+      watchChatNav();
       prevSeen = parseInt(store.get(SEEN_STORE) || "0", 10) || 0;
       setupToolbar();
       poll();
       startVotes();
     });
+  }
+
+  function watchChatNav() {
+    var shell = document.getElementById("wa-shell"); if (!shell || !window.MutationObserver) return;
+    var done = null, narrow = window.matchMedia ? window.matchMedia("(max-width: 820px)") : { matches: true };
+    new MutationObserver(function () {
+      var open = shell.classList.contains("mobile-chat-open");
+      if (open && !done && narrow.matches) {
+        done = navOpen(function () { done = null; shell.classList.remove("mobile-chat-open"); });
+      } else if (!open && done) { var d = done; done = null; d(); }
+    }).observe(shell, { attributes: true, attributeFilter: ["class"] });
   }
 
   var saved = store.get(KEY_STORE);
@@ -1213,18 +1265,22 @@ body.votes-unsaved .wa-learn-btn { color:#d93a3a; }
   var sheet = null;
   function openSheet(build, onDismiss) {
     closeSheet(true);
-    var ov = el("div", "bz-ov"), sh = el("div", "bz-sheet"), body = el("div", "bz-body");
-    sh.appendChild(el("div", "bz-grab")); sh.appendChild(body); ov.appendChild(sh);
+    var ov = el("div", "bz-ov"), sh = el("div", "bz-sheet"), body = el("div", "bz-body"), top = el("div", "bz-top");
+    var x = el("button", "bz-x", "✕ סגירה"); x.type = "button"; x.addEventListener("click", function () { closeSheet(); });
+    top.appendChild(el("div", "bz-grab")); top.appendChild(x);
+    sh.appendChild(top); sh.appendChild(body); ov.appendChild(sh);
     ov.addEventListener("click", function (e) { if (e.target === ov) closeSheet(); });
     document.body.appendChild(ov);
-    sheet = { ov: ov, sh: sh, onDismiss: onDismiss };
+    var me = { ov: ov, sh: sh, onDismiss: onDismiss };
+    me.nav = navOpen(function () { if (sheet === me) { sheet = null; ov.remove(); if (onDismiss) onDismiss(); } });
+    sheet = me;
     build(body);
     fitSheet();
     return body;
   }
   function closeSheet(silent) {
     if (!sheet) return;
-    var s = sheet; sheet = null; s.ov.remove();
+    var s = sheet; sheet = null; s.ov.remove(); s.nav();
     if (!silent && s.onDismiss) s.onDismiss();
   }
   function fitSheet() {
@@ -1452,7 +1508,7 @@ body.votes-unsaved .wa-learn-btn { color:#d93a3a; }
   }
   function showLearned() {
     var L = (meta && meta.learned) || {}, V = (meta && meta.votes) || {};
-    var ov = el("div", "wa-install-ov"), card = el("div", "wa-install-card wa-learn-card");
+    var card = el("div", "wa-install-card wa-learn-card");
     card.appendChild(el("h3", null, "מה המערכת למדה מהסימונים שלכם"));
     if (!document.body.classList.contains("votes-on")) {
       card.appendChild(el("p", null, "הסימון עוד לא הופעל: חסר מפתח הסימונים (FEEDBACK_TOKEN) בהגדרות המאגר."));
@@ -1465,10 +1521,9 @@ body.votes-unsaved .wa-learn-btn { color:#d93a3a; }
     }
     card.appendChild(el("p", "wa-learn-foot", "סימונים פעילים: 👍 " + (V.up || 0) + " · 👎 " + (V.down || 0) +
       ". סימון חדש נכנס לדוגמאות כבר בסריקה הבאה, והכללים מתעדכנים פעם ביום."));
-    var x = el("button", "wa-install-close", "סגירה"); x.type = "button";
-    x.addEventListener("click", function () { ov.remove(); });
-    ov.addEventListener("click", function (e) { if (e.target === ov) ov.remove(); });
-    card.appendChild(x); ov.appendChild(card); document.body.appendChild(ov);
+    var x = el("button", "wa-install-close", "→ חזרה"); x.type = "button";
+    card.appendChild(x);
+    var close = cardOverlay(card); x.addEventListener("click", close);
   }
 
   /* ---------------- filtered panel ---------------- */
@@ -1478,11 +1533,19 @@ body.votes-unsaved .wa-learn-btn { color:#d93a3a; }
       document.body.appendChild(filterPanel);
       window.addEventListener("resize", placeFilterPanel);
     }
+    if (filterPanel.hidden || !filterNav) {
+      filterNav = navOpen(function () {
+        filterNav = null; document.body.classList.remove("show-filtered");
+        var b = document.querySelector(".wa-live-btn.is-on"); if (b) b.classList.remove("is-on");
+        filterPanel.hidden = true;
+      });
+    }
     filterPanel.hidden = false;
     placeFilterPanel();
     renderFilterPanel();
   }
-  function closeFilterPanel() { if (filterPanel) filterPanel.hidden = true; }
+  var filterNav = null;
+  function closeFilterPanel() { if (filterPanel) filterPanel.hidden = true; if (filterNav) { var d = filterNav; filterNav = null; d(); } }
   function placeFilterPanel() {
     if (!filterPanel) return;
     var head = document.querySelector(".wa-sidebar-header"), side = document.querySelector(".wa-sidebar") || head;
@@ -1552,6 +1615,59 @@ body.votes-unsaved .wa-learn-btn { color:#d93a3a; }
     if (list && list.firstElementChild !== item) list.insertBefore(item, list.firstElementChild);
   }
 
+  /* ---------------- share a message (WhatsApp, WhatsApp Business, mail...) ---------------- */
+  var byId = {};
+  function shareBtn() {
+    var b = el("button", "wa-share-btn"); b.type = "button"; b.title = "שיתוף ההודעה";
+    b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z"/></svg><span>שיתוף</span>';
+    return b;
+  }
+  function shareText(a) {
+    var c = document.querySelector('.wa-contact-item[data-ticker="' + a.ticker + '"]');
+    var name = c ? c.getAttribute("data-name") : "";
+    var lines = ["📈 " + a.ticker + (name ? " · " + name : ""), "*" + (a.he || a.headline) + "*"];
+    if (a.why) lines.push(a.why);
+    if (a.he && a.kind !== "sec" && a.headline) lines.push(a.headline);
+    if (a.kind === "sec" && a.summary && a.summary !== a.he) lines.push(a.summary);
+    var d = a.published || a.created_at;
+    if (d) lines.push("פורסם: " + pubFmt.format(new Date(d)).replace(",", " ·"));
+    if (a.url && /^https?:\/\//i.test(a.url)) lines.push(a.url);
+    return lines.join("\n");
+  }
+  function openWhatsApp(t) { window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank", "noopener"); }
+  function copyText(t, done) {
+    var ok = function () { done(true); }, bad = function () { done(false); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, bad); else bad();
+  }
+  function shareSheet(t) {
+    openSheet(function (b) {
+      b.appendChild(el("div", "bz-title", "שיתוף ההודעה"));
+      b.appendChild(el("div", "bz-share-pre", t));
+      var acts = el("div", "bz-actions");
+      var wa = el("button", "bz-btn bz-btn--primary", "וואטסאפ"); wa.type = "button";
+      wa.addEventListener("click", function () { closeSheet(true); openWhatsApp(t); });
+      acts.appendChild(wa);
+      if (navigator.share) {
+        var more = el("button", "bz-btn bz-btn--ghost", "וואטסאפ עסקי / אחר"); more.type = "button";
+        more.addEventListener("click", function () { closeSheet(true); navigator.share({ text: t }).catch(function () {}); });
+        acts.appendChild(more);
+      }
+      var cp = el("button", "bz-btn bz-btn--ghost", "העתקת הטקסט"); cp.type = "button";
+      cp.addEventListener("click", function () { copyText(t, function (ok) { cp.textContent = ok ? "הועתק ✓" : "סמנו והעתיקו ידנית"; }); });
+      acts.appendChild(cp);
+      b.appendChild(acts);
+    });
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest && ev.target.closest(".wa-share-btn"); if (!b) return;
+    var host = b.closest("[data-vid]"), a = host && byId[host.getAttribute("data-vid")]; if (!a) return;
+    var t = shareText(a);
+    var phone = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    if (navigator.share && phone) {
+      navigator.share({ text: t }).catch(function (e) { if (!e || e.name !== "AbortError") shareSheet(t); });
+    } else shareSheet(t);
+  });
+
   function addMessage(a) {
     var thread = document.querySelector('.wa-thread[data-thread="' + a.ticker + '"]');
     if (!thread) return;
@@ -1577,11 +1693,12 @@ body.votes-unsaved .wa-learn-btn { color:#d93a3a; }
     var pl = pubLine(a); if (pl) art.appendChild(pl);
     if (a.why) art.appendChild(el("div", "wa-msg-text wa-live-why", a.why));
     if (a.he && a.kind !== "sec") { var en = el("div", "wa-live-en", a.headline); en.dir = "ltr"; art.appendChild(en); }
-    else if (a.summary && !/^פורסם:/.test(a.summary)) art.appendChild(el("div", "wa-msg-text wa-live-summary", a.summary));
+    else if (a.summary && a.summary !== a.he && !/^פורסם:/.test(a.summary)) art.appendChild(el("div", "wa-msg-text wa-live-summary", a.summary));
     if (a.url && /^https?:\/\//i.test(a.url)) {
       var ln = el("a", "wa-live-link", "פתיחת המקור ↗"); ln.href = a.url; ln.target = "_blank"; ln.rel = "noopener noreferrer"; art.appendChild(ln);
     }
-    var m = el("div", "wa-msg-meta"); m.appendChild(voteBar()); m.appendChild(el("span", null, timeFmt.format(when))); art.appendChild(m);
+    var m = el("div", "wa-msg-meta"); m.appendChild(voteBar()); m.appendChild(shareBtn()); m.appendChild(el("span", null, timeFmt.format(when))); art.appendChild(m);
+    byId[a.id] = a;
     art.setAttribute("data-vid", String(a.id));
     if (votes[a.id] == null && a.vote) votes[a.id] = a.vote;
     paintVote(art, votes[a.id] || 0);
