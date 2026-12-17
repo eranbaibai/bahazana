@@ -739,6 +739,17 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
 .arb-row { background:#fff; border-radius:12px; padding:10px 12px; margin-bottom:6px; display:grid; grid-template-columns:1fr auto; gap:2px 10px;
   box-shadow:0 1px 1px rgba(11,20,26,.06); }
 .arb-row.is-warn { opacity:.6; }
+.arb-row[hidden], .arb-grp[hidden] { display:none; }
+.arb-search { display:block; width:100%; box-sizing:border-box; margin:14px 0 4px; border:1px solid #d1d7db; border-radius:12px; padding:10px 12px;
+  font-size:16px; background:#fff; }
+.arb-grp { margin-top:6px; }
+.arb-grp > summary { list-style:none; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:8px;
+  background:#e9edef; border-radius:10px; padding:9px 12px; margin:10px 0 6px; font-size:14.5px; }
+.arb-grp > summary::-webkit-details-marker { display:none; }
+.arb-grp > summary::before { content:"◂"; color:#667781; margin-inline-end:6px; transition:transform .15s; }
+.arb-grp[open] > summary::before { transform:rotate(-90deg); }
+.arb-grp > summary > span { flex:1; }
+.arb-gmed { direction:ltr; unicode-bidi:plaintext; font-size:14px; }
 .arb-name { font-weight:700; color:#111b21; font-size:15px; }
 .arb-tic { color:#008069; font-weight:700; font-size:12px; margin:0 6px; direction:ltr; unicode-bidi:isolate; }
 .arb-gap { grid-row:span 2; align-self:center; text-align:center; min-width:72px; }
@@ -1666,9 +1677,24 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
     row.appendChild(meta);
     return row;
   }
+  var arbQuery = "", arbOpen = {};
+  function filterArb() {
+    if (!arbEl) return;
+    var t = arbQuery.trim().toLowerCase();
+    var rows = arbEl.querySelectorAll(".arb-grp .arb-row");
+    for (var i = 0; i < rows.length; i++) rows[i].hidden = !!t && rows[i].getAttribute("data-q").indexOf(t) < 0;
+    var gs = arbEl.querySelectorAll(".arb-grp");
+    for (var j = 0; j < gs.length; j++) {
+      var any = gs[j].querySelector(".arb-row:not([hidden])");
+      gs[j].hidden = !!t && !any;
+      var k = gs[j].getAttribute("data-g");
+      if (t) { if (any) gs[j].open = true; }
+      else gs[j].open = arbOpen[k] !== undefined ? arbOpen[k] : (k !== "canada" && k !== "otc");
+    }
+  }
   function renderArb() {
     if (!arbEl) return;
-    var keepScroll = arbEl.scrollTop;
+    var keepScroll = arbEl.scrollTop, hadFocus = document.activeElement && document.activeElement.classList.contains("arb-search");
     arbEl.innerHTML = "";
     var head = el("div", "arb-head"), back = el("button", "arb-back", "→ חזרה"); back.type = "button";
     back.addEventListener("click", closeArb); head.appendChild(back);
@@ -1678,14 +1704,17 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
     var wrap = el("div", "arb-wrap"); arbEl.appendChild(wrap);
     if (!arbData) { wrap.appendChild(el("div", "arb-empty", "טוען נתונים...")); return; }
     if (arbData.missing || !arbData.pairs) { wrap.appendChild(el("div", "arb-empty", "הלוח עוד לא נוצר. הוא יופיע אחרי הסריקה הבאה.")); return; }
-    var all = arbData.pairs, isr = all.filter(function (r) { return r.country === "ישראל"; }), world = all.filter(function (r) { return r.country !== "ישראל"; });
+    var all = arbData.pairs;
+    all.forEach(function (r) { if (!r.group) r.group = r.country === "ישראל" ? "il" : "europe"; });
+    var isr = all.filter(function (r) { return r.group === "il"; });
+    var world = all.filter(function (r) { return r.group !== "il" && r.group !== "canada" && !r.otc; });
     var cards = el("div", "arb-cards");
     cards.appendChild(statCard("🇮🇱 דואליות ישראליות", groupStats(isr), "ת\"א"));
     cards.appendChild(statCard("🌍 ענקיות העולם", groupStats(world), "הבית"));
     wrap.appendChild(cards);
-    var ok = all.filter(function (r) { return r.gap != null && !r.warn; });
+    var ok = all.filter(function (r) { return r.gap != null && !r.warn && !r.otc; });
     var hasDev = ok.filter(function (r) { return r.dev != null; }).length >= 3;
-    var top = ok.slice().sort(function (a, b) { return Math.abs(hasDev ? b.dev : b.gap) - Math.abs(hasDev ? a.dev : a.gap); }).slice(0, 6);
+    var top = ok.filter(function (r) { return r.group !== "canada"; }).sort(function (a, b) { return Math.abs(hasDev ? b.dev : b.gap) - Math.abs(hasDev ? a.dev : a.gap); }).slice(0, 6);
     if (top.length) {
       var s1 = el("div", "arb-sec"); s1.appendChild(el("div", "arb-sec-t", hasDev ? "החריגים: הכי רחוקים מהפער הרגיל שלהם" : "הפערים הגדולים כרגע"));
       var ch = el("div", "arb-chips");
@@ -1707,15 +1736,37 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
       });
       s2.appendChild(bars); wrap.appendChild(s2);
     }
-    [["🇮🇱 ישראל: תל אביב מול ניו יורק", isr], ["🌍 העולם: בורסת הבית מול ניו יורק", world]].forEach(function (g) {
-      wrap.appendChild(el("div", "arb-group", g[0]));
-      g[1].slice().sort(function (a, b) { return (b.gap == null ? -999 : b.gap) - (a.gap == null ? -999 : a.gap); })
-        .forEach(function (r) { wrap.appendChild(arbRow(r)); });
+    var q = el("input", "arb-search"); q.type = "search"; q.placeholder = "חיפוש מניה (שם או טיקר)"; q.value = arbQuery;
+    q.addEventListener("input", function () { arbQuery = q.value; filterArb(); });
+    wrap.appendChild(q);
+    var listed = function (g) { return function (r) { return r.group === g && !r.otc; }; };
+    [["il", "🇮🇱 ישראל: תל אביב מול ניו יורק", all.filter(listed("il"))],
+     ["asia", "🌏 אסיה ואוסטרליה", all.filter(listed("asia"))],
+     ["europe", "🇪🇺 אירופה", all.filter(listed("europe"))],
+     ["latam", "🌎 אמריקה הלטינית ואפריקה", all.filter(listed("latam"))],
+     ["canada", "🇨🇦 קנדה: אותה מניה בטורונטו, הפער כמעט תמיד קרוב ל-0", all.filter(listed("canada"))],
+     ["otc", "🔸 OTC: נסחרות בארה\"ב רק מחוץ לבורסה, מסחר דליל ופערים רועשים", all.filter(function (r) { return r.otc; })]
+    ].forEach(function (g) {
+      if (!g[2].length) return;
+      var d = el("details", "arb-grp"); d.setAttribute("data-g", g[0]);
+      if (arbOpen[g[0]] !== undefined ? arbOpen[g[0]] : (g[0] !== "canada" && g[0] !== "otc")) d.open = true;
+      d.addEventListener("toggle", function () { if (!arbQuery.trim()) arbOpen[g[0]] = d.open; });
+      var s = el("summary", "arb-group"), okg = g[2].filter(function (r) { return r.gap != null && !r.warn; });
+      var med = median(okg.map(function (r) { return r.gap; }));
+      s.appendChild(el("span", null, g[1] + " (" + g[2].length + ")"));
+      if (med != null) s.appendChild(el("b", "arb-gmed " + tone(med), pct(med)));
+      d.appendChild(s);
+      g[2].slice().sort(function (a, b) { return (b.gap == null ? -999 : b.gap) - (a.gap == null ? -999 : a.gap); })
+        .forEach(function (r) { var n = arbRow(r); n.setAttribute("data-q", (r.he + " " + r.id).toLowerCase()); d.appendChild(n); });
+      wrap.appendChild(d);
     });
+    filterArb();
     wrap.appendChild(el("div", "arb-note", "הכול בדולרים: מחיר בורסת הבית מומר לדולר לפי השער העדכני ולפי יחס ה-ADR, ומושווה למחיר בניו יורק. " +
       "פער חיובי = בניו יורק משלמים יותר מבבורסת הבית (סנטימנט חיובי יותר אצל משקיעי ארה\"ב). במניות אסיה והודו המסחר לא חופף לניו יורק, ולכן הפער כולל גם את מה שקרה מאז הסגירה שם: " +
-      "המדד החשוב בהן הוא הסטייה מהממוצע של 30 יום. נתונים: Google Finance, בעיכוב של עד כ-20 דקות."));
+      "המדד החשוב בהן הוא הסטייה מהממוצע של 30 יום. חברות מעל כ-5 מיליארד דולר. יפן, נורווגיה, צ'ילה וקולומביה חסרות כי Google Finance לא מספק להן מחירים. " +
+      "חברות OTC וקנדה לא נכנסות לכרטיסי הסיכום למעלה. נתונים: Google Finance, בעיכוב של עד כ-20 דקות."));
     arbEl.scrollTop = keepScroll;
+    if (hadFocus) { var qi = arbEl.querySelector(".arb-search"); if (qi) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); } }
   }
 
   /* ---------------- filtered panel ---------------- */
