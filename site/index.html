@@ -705,6 +705,54 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
 .wa-share-btn { border:0; background:transparent; cursor:pointer; padding:0 6px; font-size:13px; line-height:22px; color:#54656f;
   border-radius:12px; display:inline-flex; align-items:center; gap:3px; }
 .wa-share-btn:hover { background:#f0f2f5; }
+.wa-pill--arb { background:#e7f3ff !important; color:#0b5394 !important; }
+.wa-filter-pills { flex-wrap:wrap; row-gap:6px; }
+@media (max-width:380px) { .wa-filter-pills { gap:5px; padding-inline:8px; } .wa-pill { padding-inline:9px !important; font-size:12px !important; } }
+.arb { position:fixed; inset:0; z-index:80; background:#f0f2f5; overflow-y:auto; overscroll-behavior:contain; direction:rtl; text-align:right;
+  -webkit-overflow-scrolling:touch; }
+.arb[hidden] { display:none; }
+.arb-head { position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:10px; background:#008069; color:#fff;
+  padding:max(10px, env(safe-area-inset-top)) 12px 10px; }
+.arb-back { border:0; background:rgba(255,255,255,.18); color:#fff; border-radius:16px; padding:6px 12px; font-size:15px; cursor:pointer; }
+.arb-h1 { font-size:17px; font-weight:700; }
+.arb-sub { font-size:12px; opacity:.85; }
+.arb-wrap { max-width:920px; margin:0 auto; padding:12px 12px calc(24px + env(safe-area-inset-bottom)); }
+.arb-cards { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.arb-card { background:#fff; border-radius:14px; padding:12px 14px; box-shadow:0 1px 2px rgba(11,20,26,.08); }
+.arb-card-t { font-size:13px; color:#667781; font-weight:600; }
+.arb-big { font-size:30px; font-weight:800; direction:ltr; text-align:right; margin:2px 0; unicode-bidi:plaintext; }
+.arb-pos { color:#0a7d33; } .arb-neg { color:#c0392b; } .arb-flat { color:#54656f; }
+.arb-line { font-size:13px; color:#3b4a54; margin-top:2px; }
+.arb-mood { font-size:13px; font-weight:600; margin-top:6px; }
+.arb-sec { background:#fff; border-radius:14px; padding:12px 14px; margin-top:10px; box-shadow:0 1px 2px rgba(11,20,26,.08); }
+.arb-sec-t { font-size:14px; font-weight:700; color:#111b21; margin-bottom:8px; }
+.arb-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.arb-chip { border-radius:12px; padding:4px 10px; font-size:13px; background:#f0f2f5; }
+.arb-chip b { direction:ltr; unicode-bidi:plaintext; }
+.arb-bars { display:grid; gap:6px; }
+.arb-bar { display:grid; grid-template-columns:5.5em 1fr 3.6em; align-items:center; gap:8px; font-size:13px; color:#3b4a54; }
+.arb-track { position:relative; height:10px; background:#f0f2f5; border-radius:5px; }
+.arb-track::after { content:""; position:absolute; top:-2px; bottom:-2px; left:50%; width:1px; background:#b0b8bd; }
+.arb-fill { position:absolute; top:0; bottom:0; border-radius:5px; }
+.arb-num { direction:ltr; text-align:left; font-weight:600; unicode-bidi:plaintext; }
+.arb-group { font-size:15px; font-weight:700; color:#111b21; margin:16px 4px 6px; }
+.arb-row { background:#fff; border-radius:12px; padding:10px 12px; margin-bottom:6px; display:grid; grid-template-columns:1fr auto; gap:2px 10px;
+  box-shadow:0 1px 1px rgba(11,20,26,.06); }
+.arb-row.is-warn { opacity:.6; }
+.arb-name { font-weight:700; color:#111b21; font-size:15px; }
+.arb-tic { color:#008069; font-weight:700; font-size:12px; margin:0 6px; direction:ltr; unicode-bidi:isolate; }
+.arb-gap { grid-row:span 2; align-self:center; text-align:center; min-width:72px; }
+.arb-gap b { display:block; font-size:19px; direction:ltr; unicode-bidi:plaintext; }
+.arb-gap small { font-size:11px; color:#667781; }
+.arb-px { font-size:13px; color:#3b4a54; }
+.arb-px span { white-space:nowrap; }
+.arb-meta { grid-column:1 / -1; font-size:11.5px; color:#8696a0; display:flex; flex-wrap:wrap; gap:4px 12px; }
+.arb-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#25d366; margin-inline-end:3px; }
+.arb-dot.is-off { background:#b0b8bd; }
+.arb-note { font-size:12.5px; color:#667781; line-height:1.6; margin-top:14px; }
+.arb-empty { text-align:center; color:#667781; padding:40px 10px; }
+@media (max-width:520px) { .arb-big { font-size:26px; } .arb-cards { gap:8px; } }
+
 .wa-share-btn svg { width:16px; height:16px; fill:currentColor; }
 .wa-msg-meta .wa-share-btn { margin-inline-end:4px; }
 .bz-share-pre { white-space:pre-wrap; font-size:13px; color:#3b4a54; background:#f0f2f5; border-radius:8px; padding:8px 10px; margin:4px 0 10px;
@@ -1045,6 +1093,7 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
       watchChatNav();
       prevSeen = parseInt(store.get(SEEN_STORE) || "0", 10) || 0;
       setupToolbar();
+      addArbPill();
       poll();
       startVotes();
     });
@@ -1524,6 +1573,149 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
     var x = el("button", "wa-install-close", "→ חזרה"); x.type = "button";
     card.appendChild(x);
     var close = cardOverlay(card); x.addEventListener("click", close);
+  }
+
+  /* ---------------- arbitrage board (no AI: prices from the listener, rendered here) ---------------- */
+  var arbEl = null, arbTimer = null, arbNav = null, arbData = null;
+  var CUR = { ILS: "₪", USD: "$", EUR: "€", GBP: "£", JPY: "¥" };
+  function money(v, cur) {
+    if (v == null) return "-";
+    var d = v >= 1000 ? 0 : 2;
+    var s = new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+    return "\u2066" + (CUR[cur] ? CUR[cur] + s : s + " " + cur) + "\u2069";
+  }
+  function pct(v, plus) { return v == null ? "-" : "\u2066" + ((v > 0 && plus !== false ? "+" : "") + v.toFixed(Math.abs(v) >= 10 ? 1 : 2) + "%") + "\u2069"; }
+  function tone(v, th) { th = th || 0.25; return v == null ? "arb-flat" : (v > th ? "arb-pos" : (v < -th ? "arb-neg" : "arb-flat")); }
+  function median(a) { if (!a.length) return null; var s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+  function clock(iso) { if (!iso) return ""; var d = new Date(iso); var same = d.toDateString() === new Date().toDateString();
+    return (same ? "" : d.getDate() + "." + (d.getMonth() + 1) + " ") + timeFmt.format(d); }
+  function addArbPill() {
+    var pills = document.querySelector(".wa-pill"); if (!pills || document.querySelector(".wa-pill--arb")) return;
+    var b = el("button", "wa-pill wa-pill--arb", "📊 ארביטראז'"); b.type = "button";
+    b.addEventListener("click", openArb);
+    pills.parentNode.appendChild(b);
+  }
+  function openArb() {
+    if (!arbEl) { arbEl = el("div", "arb"); document.body.appendChild(arbEl); }
+    arbEl.hidden = false;
+    if (!arbNav) arbNav = navOpen(function () { arbNav = null; hideArb(); });
+    renderArb();
+    loadArb();
+    clearInterval(arbTimer); arbTimer = setInterval(loadArb, 90000);
+  }
+  function hideArb() { if (arbEl) arbEl.hidden = true; clearInterval(arbTimer); }
+  function closeArb() { hideArb(); if (arbNav) { var d = arbNav; arbNav = null; d(); } }
+  function loadArb() {
+    getJSON("arb.enc").then(dec).then(function (t) { arbData = JSON.parse(t); if (arbEl && !arbEl.hidden) renderArb(); })
+      .catch(function () { if (!arbData) { arbData = { missing: true }; renderArb(); } });
+  }
+  function groupStats(rows) {
+    var ok = rows.filter(function (r) { return r.gap != null && !r.warn; });
+    var synced = ok.filter(function (r) { return r.synced; });
+    var use = synced.length >= Math.max(2, Math.ceil(ok.length / 2)) ? synced : ok;
+    var devs = ok.filter(function (r) { return r.dev != null; }).map(function (r) { return r.dev; });
+    return { n: ok.length, med: median(use.map(function (r) { return r.gap; })), live: use === synced && synced.length > 0,
+      up: ok.filter(function (r) { return r.gap > 0.25; }).length, down: ok.filter(function (r) { return r.gap < -0.25; }).length,
+      dev: devs.length >= 2 ? median(devs) : null };
+  }
+  function moodText(s, where) {
+    var v = s.dev != null ? s.dev : s.med; if (v == null) return "";
+    var base = s.dev != null ? " לעומת הרגיל" : "";
+    if (v > 0.5) return "📈 משקיעי ארה\"ב אופטימיים יותר מהשוק ב" + where + base;
+    if (v < -0.5) return "📉 משקיעי ארה\"ב זהירים יותר מהשוק ב" + where + base;
+    return "⚖️ אין פער סנטימנט משמעותי" + base;
+  }
+  function statCard(title, s, where) {
+    var c = el("div", "arb-card");
+    c.appendChild(el("div", "arb-card-t", title));
+    c.appendChild(el("div", "arb-big " + tone(s.med), pct(s.med)));
+    c.appendChild(el("div", "arb-line", "פרמיה חציונית בניו יורק · " + (s.live ? "מסחר חופף" : "לפי מחירים אחרונים")));
+    c.appendChild(el("div", "arb-line", "↑ " + s.up + " בפרמיה · ↓ " + s.down + " בדיסקאונט · מתוך " + s.n));
+    if (s.dev != null) c.appendChild(el("div", "arb-line", "לעומת ממוצע 30 יום: " + pct(s.dev)));
+    var m = moodText(s, where); if (m) c.appendChild(el("div", "arb-mood " + tone(s.dev != null ? s.dev : s.med, 0.5), m));
+    return c;
+  }
+  function arbRow(r) {
+    var row = el("div", "arb-row" + (r.warn ? " is-warn" : ""));
+    var nm = el("div", "arb-name", r.he); nm.appendChild(el("span", "arb-tic", r.id)); row.appendChild(nm);
+    var g = el("div", "arb-gap");
+    g.appendChild(el("b", tone(r.gap), r.warn ? "?" : pct(r.gap)));
+    g.appendChild(el("small", null, r.dev != null ? "רגיל: " + pct(r.avg30) : (r.gap > 0 ? "פרמיה בארה\"ב" : (r.gap < 0 ? "דיסקאונט בארה\"ב" : ""))));
+    row.appendChild(g);
+    var px = el("div", "arb-px");
+    if (r.warn && r.gap == null) px.textContent = r.warn;
+    else {
+      var home = r.home_cur === "ILS" ? "ת\"א " : (r.country + " ");
+      [home + money(r.parity_usd, "USD"), "ניו יורק " + money(r.us_price, "USD")]
+        .forEach(function (t, i) { if (i) px.appendChild(document.createTextNode(" · ")); px.appendChild(el("span", null, t)); });
+    }
+    row.appendChild(px);
+    var meta = el("div", "arb-meta");
+    function side(label, live, iso, chg) {
+      var s = el("span"); s.appendChild(el("i", "arb-dot" + (live ? "" : " is-off")));
+      s.appendChild(document.createTextNode(label + ": " + (live ? "חי" : "סגירה " + clock(iso)) + (chg != null ? " (" + pct(chg) + ")" : "")));
+      return s;
+    }
+    if (r.gap != null) {
+      meta.appendChild(side(r.home_cur === "ILS" ? "ת\"א" : r.country, r.home_live, r.home_time, r.home_chg));
+      meta.appendChild(side("ניו יורק", r.us_live, r.us_time, r.us_chg));
+      meta.appendChild(el("span", null, "מחיר מקומי: " + money(r.home_price, r.home_cur) + (r.ratio !== 1 ? " · 1 ADR = " + r.ratio + " מניות" : "")));
+      if (r.dev != null) meta.appendChild(el("span", null, "סטייה מהרגיל: " + pct(r.dev)));
+      if (r.warn) meta.appendChild(el("span", null, "⚠️ " + r.warn));
+    }
+    row.appendChild(meta);
+    return row;
+  }
+  function renderArb() {
+    if (!arbEl) return;
+    var keepScroll = arbEl.scrollTop;
+    arbEl.innerHTML = "";
+    var head = el("div", "arb-head"), back = el("button", "arb-back", "→ חזרה"); back.type = "button";
+    back.addEventListener("click", closeArb); head.appendChild(back);
+    var tt = el("div"); tt.appendChild(el("div", "arb-h1", "לוח ארביטראז'"));
+    tt.appendChild(el("div", "arb-sub", arbData && arbData.updated ? "עודכן " + clock(arbData.updated) + (arbData.stale ? " · נתונים אחרונים שנשמרו" : "") : "טוען..."));
+    head.appendChild(tt); arbEl.appendChild(head);
+    var wrap = el("div", "arb-wrap"); arbEl.appendChild(wrap);
+    if (!arbData) { wrap.appendChild(el("div", "arb-empty", "טוען נתונים...")); return; }
+    if (arbData.missing || !arbData.pairs) { wrap.appendChild(el("div", "arb-empty", "הלוח עוד לא נוצר. הוא יופיע אחרי הסריקה הבאה.")); return; }
+    var all = arbData.pairs, isr = all.filter(function (r) { return r.country === "ישראל"; }), world = all.filter(function (r) { return r.country !== "ישראל"; });
+    var cards = el("div", "arb-cards");
+    cards.appendChild(statCard("🇮🇱 דואליות ישראליות", groupStats(isr), "ת\"א"));
+    cards.appendChild(statCard("🌍 ענקיות העולם", groupStats(world), "הבית"));
+    wrap.appendChild(cards);
+    var ok = all.filter(function (r) { return r.gap != null && !r.warn; });
+    var hasDev = ok.filter(function (r) { return r.dev != null; }).length >= 3;
+    var top = ok.slice().sort(function (a, b) { return Math.abs(hasDev ? b.dev : b.gap) - Math.abs(hasDev ? a.dev : a.gap); }).slice(0, 6);
+    if (top.length) {
+      var s1 = el("div", "arb-sec"); s1.appendChild(el("div", "arb-sec-t", hasDev ? "החריגים: הכי רחוקים מהפער הרגיל שלהם" : "הפערים הגדולים כרגע"));
+      var ch = el("div", "arb-chips");
+      top.forEach(function (r) { var v = hasDev ? r.dev : r.gap, c = el("span", "arb-chip"); c.appendChild(document.createTextNode(r.he + " "));
+        c.appendChild(el("b", tone(v), pct(v))); ch.appendChild(c); });
+      s1.appendChild(ch); wrap.appendChild(s1);
+    }
+    var by = {}; ok.forEach(function (r) { (by[r.country] = by[r.country] || []).push(r.gap); });
+    var rows = Object.keys(by).map(function (k) { return [k, median(by[k]), by[k].length]; }).sort(function (a, b) { return b[1] - a[1]; });
+    if (rows.length) {
+      var s2 = el("div", "arb-sec"); s2.appendChild(el("div", "arb-sec-t", "פילוח לפי מדינה (פער חציוני)"));
+      var bars = el("div", "arb-bars"), maxAbs = Math.max(2, Math.max.apply(null, rows.map(function (r) { return Math.abs(r[1]); })));
+      rows.forEach(function (r) {
+        var line = el("div", "arb-bar"); line.appendChild(el("span", null, r[0] + " (" + r[2] + ")"));
+        var tr = el("div", "arb-track"), f = el("div", "arb-fill"), w = Math.min(50, Math.abs(r[1]) / maxAbs * 50);
+        f.style.width = w + "%"; f.style.background = r[1] >= 0 ? "#25a244" : "#d93a3a";
+        if (r[1] >= 0) f.style.left = "50%"; else f.style.right = "50%";
+        tr.appendChild(f); line.appendChild(tr); line.appendChild(el("span", "arb-num " + tone(r[1]), pct(r[1]))); bars.appendChild(line);
+      });
+      s2.appendChild(bars); wrap.appendChild(s2);
+    }
+    [["🇮🇱 ישראל: תל אביב מול ניו יורק", isr], ["🌍 העולם: בורסת הבית מול ניו יורק", world]].forEach(function (g) {
+      wrap.appendChild(el("div", "arb-group", g[0]));
+      g[1].slice().sort(function (a, b) { return (b.gap == null ? -999 : b.gap) - (a.gap == null ? -999 : a.gap); })
+        .forEach(function (r) { wrap.appendChild(arbRow(r)); });
+    });
+    wrap.appendChild(el("div", "arb-note", "הכול בדולרים: מחיר בורסת הבית מומר לדולר לפי השער העדכני ולפי יחס ה-ADR, ומושווה למחיר בניו יורק. " +
+      "פער חיובי = בניו יורק משלמים יותר מבבורסת הבית (סנטימנט חיובי יותר אצל משקיעי ארה\"ב). במניות אסיה והודו המסחר לא חופף לניו יורק, ולכן הפער כולל גם את מה שקרה מאז הסגירה שם: " +
+      "המדד החשוב בהן הוא הסטייה מהממוצע של 30 יום. נתונים: Yahoo Finance, בעיכוב של עד כ-15 דקות."));
+    arbEl.scrollTop = keepScroll;
   }
 
   /* ---------------- filtered panel ---------------- */
