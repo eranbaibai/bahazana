@@ -620,6 +620,72 @@ body.show-filtered .wa-msg--filtered { display:block; }
 .wa-frow-title { margin-top:4px; font-size:14px; color:#3b4a54; unicode-bidi:plaintext; }
 .wa-live-pub { margin-top:3px; font-size:12px; color:#667781; }
 .wa-msg-sender--official { color:#6d28d9; }
+.wa-vote { display:none; gap:2px; margin-inline-end:auto; }
+body.votes-on .wa-vote { display:inline-flex; }
+.wa-vote--panel { margin-top:6px; }
+.wa-vote-btn { border:1px solid transparent; background:transparent; border-radius:12px; padding:0 6px; font-size:14px; line-height:22px; cursor:pointer; opacity:.45; filter:grayscale(1); }
+.wa-vote-btn:hover { opacity:.8; }
+.wa-vote-btn.is-on { opacity:1; filter:none; }
+.wa-vote-btn[data-v="1"].is-on { background:#d1f4d9; border-color:#25a244; }
+.wa-vote-btn[data-v="-1"].is-on { background:#fbd5d5; border-color:#d93a3a; }
+.wa-msg.is-up, .wa-frow.is-up { background:#e3f6e6 !important; box-shadow: inset -4px 0 0 #25a244; }
+.wa-msg.is-down, .wa-frow.is-down { background:#fbe3e3 !important; box-shadow: inset -4px 0 0 #d93a3a; }
+.wa-msg-meta { display:flex; align-items:center; gap:6px; }
+body.votes-unsaved .wa-learn-btn { color:#d93a3a; }
+.wa-learn-card p { color:#3b4a54; font-size:15px; line-height:1.6; }
+.wa-learn-foot { font-size:13px !important; color:#667781 !important; margin:6px 0; }
+.wa-vote-why { margin-top:4px; font-size:12px; color:#54656f; }
+.wa-vote-why[hidden] { display:none; }
+.wa-vote-why { cursor:pointer; }
+.wa-msg.is-pending-down, .wa-frow.is-pending-down { outline:2px dashed #d93a3a; outline-offset:-2px; }
+.bz-removed { display:none !important; }
+.bz-in-menu { display:none !important; }
+.bz-menu { position:fixed; z-index:150; min-width:230px; background:#fff; border-radius:12px; padding:6px 0; direction:rtl;
+  box-shadow:0 8px 28px rgba(11,20,26,.28); }
+.bz-menu[hidden] { display:none; }
+.bz-menu-item { display:flex; align-items:center; gap:10px; width:100%; border:0; background:transparent; padding:11px 16px;
+  font-size:15px; color:#111b21; cursor:pointer; text-align:right; }
+.bz-menu-item:hover { background:#f5f6f6; }
+.bz-menu-ic { width:22px; text-align:center; }
+.bz-ov { position:fixed; inset:0; z-index:200; background:rgba(11,20,26,.45); }
+.bz-sheet { position:fixed; left:0; right:0; bottom:0; margin:0 auto; max-width:560px; background:#fff; border-radius:16px 16px 0 0;
+  box-shadow:0 -8px 30px rgba(0,0,0,.25); overflow-y:auto; direction:rtl; text-align:right; -webkit-overflow-scrolling:touch; }
+.bz-grab { width:40px; height:4px; border-radius:2px; background:#d1d7db; margin:8px auto 0; }
+.bz-body { padding:10px 16px calc(14px + env(safe-area-inset-bottom)); }
+.bz-title { font-size:17px; font-weight:700; color:#111b21; margin:2px 0 6px; }
+.bz-item { font-size:13px; color:#667781; background:#f0f2f5; border-radius:8px; padding:6px 8px; margin-bottom:8px;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.bz-label { font-size:14px; font-weight:600; color:#3b4a54; margin:8px 0 6px; }
+.bz-label--write { color:#00785f; }
+.bz-chips { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.bz-chip { border:1px solid #d1d7db; background:#f7f8fa; color:#3b4a54; border-radius:10px; padding:7px 8px; font-size:13px; cursor:pointer; text-align:center; }
+.bz-chip.is-on { background:#fbd5d5; border-color:#d93a3a; color:#8a1f1f; font-weight:600; }
+.bz-note { display:block; width:100%; box-sizing:border-box; border:2px solid #00a884; border-radius:10px; padding:8px 10px; font:inherit;
+  font-size:16px; resize:none; background:#fbfffd; }
+.bz-hint { font-size:12px; color:#667781; margin-top:6px; }
+.bz-hint.is-err { color:#d93a3a; font-weight:600; }
+.bz-hint--info { margin:6px 0 4px; }
+.bz-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+.bz-btn { border-radius:12px; padding:11px 8px; font-size:15px; font-weight:600; cursor:pointer; border:2px solid transparent; }
+.bz-btn--primary { background:#00a884; color:#fff; }
+.bz-btn--primary.is-disabled { background:#b8d9cf; }
+.bz-btn--ghost { background:#fff; color:#3b4a54; border-color:#d1d7db; }
+.bz-text { color:#3b4a54; font-size:15px; line-height:1.6; }
+.bz-add { display:grid; grid-template-columns:7em 1fr; gap:6px 8px; }
+.bz-field { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.bz-field-l { font-size:12px; color:#667781; }
+.bz-in { border:1px solid #d1d7db; border-radius:10px; padding:9px 8px; font-size:16px; min-width:0; width:100%; box-sizing:border-box; }
+.bz-in--ticker { text-transform:uppercase; }
+.bz-btn--add { grid-column:1 / -1; padding:10px 14px; }
+.bz-list { margin-top:8px; border-top:1px solid #e9edef; }
+.bz-list.is-busy { opacity:.5; pointer-events:none; }
+.bz-row { display:flex; align-items:center; gap:8px; padding:8px 2px; border-bottom:1px solid #f0f2f5; }
+.bz-row-tx { flex:1; display:flex; flex-wrap:wrap; align-items:baseline; gap:6px; min-width:0; }
+.bz-tic { font-weight:700; color:#008069; direction:ltr; }
+.bz-nm { color:#3b4a54; font-size:14px; direction:ltr; }
+.bz-badge { font-size:11px; background:#fff3c4; color:#7a5d00; border-radius:8px; padding:1px 6px; }
+.bz-mini { border-radius:10px; padding:5px 10px; font-size:13px; cursor:pointer; border:1px solid #d1d7db; background:#fff; color:#3b4a54; white-space:nowrap; }
+.bz-mini--danger { color:#b42318; border-color:#f1b4ae; }
 .wa-live-pub.is-old { color:#c0392b; font-weight:600; }
 .login-install { display:block; margin-top:16px; font-size:14px; color:#008069; text-decoration:none; }
 .login-install[hidden] { display:none; }
@@ -793,6 +859,10 @@ body.show-filtered .wa-msg--filtered { display:block; }
   var te = new TextEncoder(), td = new TextDecoder();
   var key = null, lastId = 0, prevSeen = 0, firstLoad = true, newUnread = 0, filteredToday = 0;
   var filteredItems = [], filterPanel = null;
+  var votes = {}, voteInfo = {}, fbAuth = null, voteTimer = null, VOTE_STORE = "bhz_pending_votes";
+  var REASONS = [["small", "קטן / לא מהותי"], ["dup", "כבר ידעתי (כפילות)"], ["old", "ישן"],
+                 ["notabout", "לא באמת על החברה"], ["noise", "פרשנות / רעש"], ["topic", "הנושא לא מעניין"]];
+  var REASON_HE = {}; REASONS.forEach(function (r) { REASON_HE[r[0]] = r[1]; });
   var baseTitle = document.title, lastLiveDate = {}, meta = {};
   var dateFmt = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "long", year: "numeric" });
   var timeFmt = new Intl.DateTimeFormat("he-IL", { hour: "2-digit", minute: "2-digit" });
@@ -935,6 +1005,7 @@ body.show-filtered .wa-msg--filtered { display:block; }
       prevSeen = parseInt(store.get(SEEN_STORE) || "0", 10) || 0;
       setupToolbar();
       poll();
+      startVotes();
     });
   }
 
@@ -975,7 +1046,40 @@ body.show-filtered .wa-msg--filtered { display:block; }
     ib.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 16l-5-5 1.4-1.4 2.6 2.6V4h2v8.2l2.6-2.6L17 11zM5 18h14v2H5z"/></svg>';
     ib.addEventListener("click", doInstall);
     if (isInstalled()) ib.style.display = "none";
-    icons.appendChild(ib); icons.appendChild(fb); icons.appendChild(scanLink); icons.appendChild(lo);
+    var lb = el("button", "wa-live-btn wa-learn-btn"); lb.type = "button"; lb.title = "מה המערכת למדה מהסימונים";
+    lb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 21h6v-1H9zm3-19a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2zm2.9 11.1l-.9.6V16h-4v-2.3l-.9-.6A5 5 0 1 1 14.9 13.1z"/></svg>';
+    lb.addEventListener("click", showLearned);
+    var mb = el("button", "wa-live-btn"); mb.type = "button"; mb.title = "ניהול מניות במעקב";
+    mb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 6h12v2H3zm0 5h12v2H3zm0 5h8v2H3zm14-3V9h2v4h4v2h-4v4h-2v-4h-4v-2z"/></svg>';
+    mb.addEventListener("click", openManage);
+    icons.appendChild(ib); icons.appendChild(mb); icons.appendChild(lb); icons.appendChild(fb); icons.appendChild(scanLink); icons.appendChild(lo);
+    /* a phone header has room for three buttons: the rest go into the ⋮ menu */
+    [ib, lb, scanLink, lo].forEach(function (x) { x.classList.add("bz-in-menu"); });
+    var more = el("button", "wa-live-btn"); more.type = "button"; more.title = "עוד";
+    more.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>';
+    icons.appendChild(more);
+    var menu = el("div", "bz-menu"); menu.hidden = true; document.body.appendChild(menu);
+    function closeMenu() { menu.hidden = true; }
+    more.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (!menu.hidden) { closeMenu(); return; }
+      menu.innerHTML = "";
+      var items = [["💡", "מה המערכת למדה מהסימונים", function () { showLearned(); }]];
+      if (!isInstalled()) items.push(["📲", "התקנה כאפליקציה", function () { doInstall(); }]);
+      if (scanLink.getAttribute("href")) items.push(["🔄", "סריקה עכשיו (נפתח ב-GitHub)", function () { window.open(scanLink.href, "_blank", "noopener"); }]);
+      items.push(["🚪", "יציאה (שכחת הסיסמה במכשיר)", function () { lo.click(); }]);
+      items.forEach(function (it) {
+        var b2 = el("button", "bz-menu-item"); b2.type = "button";
+        b2.appendChild(el("span", "bz-menu-ic", it[0])); b2.appendChild(el("span", null, it[1]));
+        b2.addEventListener("click", function () { closeMenu(); it[2](); });
+        menu.appendChild(b2);
+      });
+      var r = more.getBoundingClientRect();
+      menu.style.top = Math.round(r.bottom + 4) + "px";
+      menu.style.left = Math.max(8, Math.round(r.left)) + "px";
+      menu.hidden = false;
+    });
+    document.addEventListener("click", function (e) { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); });
   }
 
   function setStatus() {
@@ -999,6 +1103,372 @@ body.show-filtered .wa-msg--filtered { display:block; }
     subtitle.title = "מודל: " + (meta.ai_label || "-");
     subtitle.classList.toggle("is-offline", bad);
     if (scanLink && meta.repo) { scanLink.href = "https://github.com/" + meta.repo + "/actions/workflows/listen.yml"; scanLink.style.display = ""; }
+  }
+
+  /* ---------------- votes: 👍 / 👎 saved to the repository, learned from once a day ---------------- */
+  function voteBar() {
+    var bar = el("span", "wa-vote");
+    [["1", "👍", "רלוונטי - כזה אני רוצה"], ["-1", "👎", "לא רלוונטי - לא להציג כאלה"]].forEach(function (b) {
+      var x = el("button", "wa-vote-btn", b[1]); x.type = "button"; x.setAttribute("data-v", b[0]); x.title = b[2];
+      bar.appendChild(x);
+    });
+    return bar;
+  }
+  function paintVote(node, v) {
+    node.classList.toggle("is-up", v === 1); node.classList.toggle("is-down", v === -1);
+    var info = voteInfo[node.getAttribute("data-vid")] || {}, tag = node.querySelector(".wa-vote-why");
+    var txt = v ? [REASON_HE[info.r] || "", info.n || ""].filter(Boolean).join(" · ") : "";
+    if (txt && !tag) { tag = el("div", "wa-vote-why"); node.appendChild(tag); }
+    if (tag) { tag.textContent = txt ? (v === 1 ? "👍 " : "👎 ") + txt : ""; tag.hidden = !txt; }
+    var b = node.querySelectorAll(".wa-vote-btn");
+    for (var i = 0; i < b.length; i++) b[i].classList.toggle("is-on", String(v) === b[i].getAttribute("data-v"));
+  }
+  function repaintAll() {
+    var nodes = document.querySelectorAll("[data-vid]");
+    for (var i = 0; i < nodes.length; i++) paintVote(nodes[i], votes[nodes[i].getAttribute("data-vid")] || 0);
+  }
+  function pending() { try { return JSON.parse(store.get(VOTE_STORE) || "{}"); } catch (e) { return {}; } }
+  function savePending(p) { store.set(VOTE_STORE, JSON.stringify(p)); }
+  function gh(method, name, body) {
+    return fetch("https://api.github.com/repos/" + fbAuth.repo + "/actions/variables" + (name ? "/" + name : ""), {
+      method: method, cache: "no-store",
+      headers: { "Accept": "application/vnd.github+json", "Authorization": "Bearer " + fbAuth.token, "X-GitHub-Api-Version": "2022-11-28" },
+      body: body ? JSON.stringify(body) : undefined
+    });
+  }
+  function readRemote() {
+    return gh("GET", "FEEDBACK").then(function (r) {
+      if (r.status === 404) return { exists: false, data: { v: {} } };
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json().then(function (j) {
+        var d; try { d = JSON.parse(j.value || "{}"); } catch (e) { d = {}; }
+        if (!d.v) d.v = {};
+        return { exists: true, data: d };
+      });
+    });
+  }
+  function pv(x) { return (x && typeof x === "object") ? x : { v: x }; }
+  function adopt(data) {
+    votes = {}; voteInfo = {};
+    Object.keys(data.v).forEach(function (id) { var e = data.v[id]; votes[id] = e[0]; voteInfo[id] = { r: e[2] || "", n: e[3] || "" }; });
+    var p = pending(); Object.keys(p).forEach(function (id) { var e = pv(p[id]); votes[id] = e.v; voteInfo[id] = { r: e.r || "", n: e.n || "" }; });
+    repaintAll();
+  }
+  function syncVotes() {
+    if (!fbAuth) return;
+    readRemote().then(function (r) { adopt(r.data); }).catch(function () {});
+  }
+  function flushVotes() {
+    voteTimer = null;
+    var p = pending(), ids = Object.keys(p);
+    if (!fbAuth || !ids.length) return;
+    readRemote().then(function (r) {
+      var stamp = Math.round(Date.now() / 60000);
+      ids.forEach(function (id) {
+        var e = pv(p[id]);
+        if (!e.v) delete r.data.v[id];
+        else r.data.v[id] = (e.r || e.n) ? [e.v, stamp, e.r || "", (e.n || "").slice(0, 200)] : [e.v, stamp];
+      });
+      var keys = Object.keys(r.data.v).sort(function (a, b) { return r.data.v[a][1] - r.data.v[b][1]; });
+      while (keys.length > 1500) delete r.data.v[keys.shift()];
+      var value = JSON.stringify(r.data);
+      while (value.length > 45000 && keys.length) { delete r.data.v[keys.shift()]; value = JSON.stringify(r.data); }
+      var req = r.exists ? gh("PATCH", "FEEDBACK", { name: "FEEDBACK", value: value }) : gh("POST", "", { name: "FEEDBACK", value: value });
+      return req.then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        var now = pending(); ids.forEach(function (id) { if (JSON.stringify(now[id]) === JSON.stringify(p[id])) delete now[id]; }); savePending(now);
+        adopt(r.data);
+        document.body.classList.remove("votes-unsaved");
+      });
+    }).catch(function () {
+      document.body.classList.add("votes-unsaved");
+      voteTimer = setTimeout(flushVotes, 20000);
+    });
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest && ev.target.closest(".wa-vote-btn"); if (!b) return;
+    ev.preventDefault(); ev.stopPropagation();
+    var host = b.closest("[data-vid]"); if (!host) return;
+    var id = host.getAttribute("data-vid"), v = parseInt(b.getAttribute("data-v"), 10);
+    var cur = votes[id] || 0;
+    if (cur === v) { setVote(id, 0, "", ""); return; }
+    if (v === 1) setVote(id, 1, "", "");
+    openWhy(id, v, host);
+  }, true);
+  document.addEventListener("click", function (ev) {
+    var t = ev.target.closest && ev.target.closest(".wa-vote-why"); if (!t) return;
+    var host = t.closest("[data-vid]"); if (!host) return;
+    var id = host.getAttribute("data-vid"); if (votes[id]) openWhy(id, votes[id], host);
+  });
+  function setVote(id, v, r, n) {
+    votes[id] = v; voteInfo[id] = { r: r, n: n };
+    var p = pending(); p[id] = { v: v, r: r, n: n }; savePending(p);
+    var same = document.querySelectorAll('[data-vid="' + id + '"]');
+    for (var i = 0; i < same.length; i++) paintVote(same[i], v);
+    if (voteTimer) clearTimeout(voteTimer);
+    voteTimer = setTimeout(flushVotes, 1500);
+  }
+
+  /* ---------------- bottom sheet: always fully on screen, rises above the phone keyboard ---------------- */
+  var sheet = null;
+  function openSheet(build, onDismiss) {
+    closeSheet(true);
+    var ov = el("div", "bz-ov"), sh = el("div", "bz-sheet"), body = el("div", "bz-body");
+    sh.appendChild(el("div", "bz-grab")); sh.appendChild(body); ov.appendChild(sh);
+    ov.addEventListener("click", function (e) { if (e.target === ov) closeSheet(); });
+    document.body.appendChild(ov);
+    sheet = { ov: ov, sh: sh, onDismiss: onDismiss };
+    build(body);
+    fitSheet();
+    return body;
+  }
+  function closeSheet(silent) {
+    if (!sheet) return;
+    var s = sheet; sheet = null; s.ov.remove();
+    if (!silent && s.onDismiss) s.onDismiss();
+  }
+  function fitSheet() {
+    if (!sheet) return;
+    var vv = window.visualViewport, h = vv ? vv.height : window.innerHeight;
+    var below = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+    sheet.sh.style.bottom = below + "px";
+    sheet.sh.style.maxHeight = Math.max(240, h - 12) + "px";
+  }
+  if (window.visualViewport) { window.visualViewport.addEventListener("resize", fitSheet); window.visualViewport.addEventListener("scroll", fitSheet); }
+  window.addEventListener("resize", fitSheet);
+
+  function itemTitle(host) { var t = host.querySelector(".wa-live-title, .wa-frow-title"); return t ? t.textContent : ""; }
+  function openWhy(id, v, host) {
+    var info = voteInfo[id] || {}, same = votes[id] === v, chosen = same ? (info.r || "") : "";
+    if (v === -1) host.classList.add("is-pending-down");
+    openSheet(function (b) {
+      var title = el("div", "bz-title", v === -1 ? "👎 למה הידיעה לא רלוונטית?" : "👍 סימנת שהידיעה רלוונטית");
+      b.appendChild(title);
+      var it = el("div", "bz-item", itemTitle(host)); it.dir = "auto"; b.appendChild(it);
+      var input, save, hint, chips;
+      function valid() { return v === 1 || !!chosen || input.value.trim().length >= 3; }
+      function refresh() { save.classList.toggle("is-disabled", !valid()); if (valid() && hint) hint.classList.remove("is-err"); }
+      if (v === -1) {
+        b.appendChild(el("div", "bz-label", "בחרו סיבה:"));
+        chips = el("div", "bz-chips");
+        REASONS.forEach(function (r) {
+          var c = el("button", "bz-chip" + (chosen === r[0] ? " is-on" : ""), r[1]); c.type = "button";
+          c.addEventListener("click", function () {
+            chosen = (chosen === r[0]) ? "" : r[0];
+            var all = chips.querySelectorAll(".bz-chip"); for (var i = 0; i < all.length; i++) all[i].classList.remove("is-on");
+            if (chosen) c.classList.add("is-on");
+            refresh();
+          });
+          chips.appendChild(c);
+        });
+        b.appendChild(chips);
+      }
+      b.appendChild(el("div", "bz-label bz-label--write", v === -1 ? "✏️ ו/או כתבו במילים שלכם (מומלץ, נותן למערכת הקשר):"
+                                                                     : "✏️ רוצים להסביר למה? (לא חובה)"));
+      input = el("textarea", "bz-note"); input.rows = 2; input.maxLength = 200; input.dir = "auto";
+      input.value = same ? (info.n || "") : "";
+      input.placeholder = v === -1 ? "למשל: בריו טינטו מעניינים אותי רק חוזים מעל חצי מיליארד דולר"
+                                   : "למשל: כל חוזה ממשלתי בתחום הביטחון מעניין אותי";
+      input.addEventListener("input", refresh);
+      input.addEventListener("focus", function () { setTimeout(function () { fitSheet(); input.scrollIntoView({ block: "nearest" }); }, 350); });
+      b.appendChild(input);
+      if (v === -1) { hint = el("div", "bz-hint", "חובה לבחור סיבה או לכתוב כמה מילים. בלי זה הסימון לא יישמר."); b.appendChild(hint); }
+      var row = el("div", "bz-actions");
+      save = el("button", "bz-btn bz-btn--primary", v === -1 ? "שמירת הסימון" : "שמירה עם ההסבר"); save.type = "button";
+      var other = el("button", "bz-btn bz-btn--ghost", v === -1 ? "ביטול" : "דלג, בלי הסבר"); other.type = "button";
+      save.addEventListener("click", function () {
+        if (!valid()) { hint.classList.add("is-err"); return; }
+        setVote(id, v, v === -1 ? chosen : "", input.value.trim());
+        host.classList.remove("is-pending-down");
+        closeSheet(true);
+      });
+      other.addEventListener("click", function () { closeSheet(); });
+      row.appendChild(save); row.appendChild(other); b.appendChild(row);
+      refresh();
+    }, function () { host.classList.remove("is-pending-down"); });
+  }
+
+  /* ---------------- managing the stock list from the app ---------------- */
+  var edits = null;
+  function readVar(name) {
+    return gh("GET", name).then(function (r) {
+      if (r.status === 404) return { exists: false, data: {} };
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json().then(function (j) { var d; try { d = JSON.parse(j.value || "{}"); } catch (e) { d = {}; } return { exists: true, data: d || {} }; });
+    });
+  }
+  function writeVar(name, exists, data) {
+    var value = JSON.stringify(data);
+    var req = exists ? gh("PATCH", name, { name: name, value: value }) : gh("POST", "", { name: name, value: value });
+    return req.then(function (res) { if (!res.ok) throw new Error("HTTP " + res.status); });
+  }
+  function editStock(t, action, name) {
+    return readVar("WATCHLIST_EDITS").then(function (r) {
+      var d = r.data || {}; d.add = d.add || {}; d.remove = d.remove || {};
+      var now = Math.round(Date.now() / 60000);
+      if (action === "add") { delete d.remove[t]; d.add[t] = { name: name, at: now }; }
+      else if (action === "remove") { delete d.add[t]; d.remove[t] = now; }
+      else { delete d.add[t]; delete d.remove[t]; }
+      return writeVar("WATCHLIST_EDITS", r.exists, d).then(function () { edits = d; applyWatchlist(); return d; });
+    });
+  }
+  function liveList() { return (meta && meta.watchlist) || null; }
+  function applyWatchlist() {
+    var W = liveList(); if (!W) return;
+    var d = edits || {}, rem = d.remove || {}, add = d.add || {}, keep = {};
+    W.forEach(function (w) { if (!rem[w.t]) { keep[w.t] = 1; ensureContact(w.t, w.n); } });
+    Object.keys(add).forEach(function (t) { keep[t] = 1; ensureContact(t, add[t].name || t); });
+    var items = document.querySelectorAll(".wa-contact-item");
+    for (var i = 0; i < items.length; i++) items[i].classList.toggle("bz-removed", !keep[items[i].getAttribute("data-ticker")]);
+  }
+  function ensureContact(t, name) {
+    if (document.querySelector('.wa-contact-item[data-ticker="' + t + '"]')) return;
+    var first = document.querySelector(".wa-contact-item"), firstTh = document.querySelector(".wa-thread");
+    if (!first || !firstTh) return;
+    var li = document.createElement("li");
+    li.className = "wa-contact-item"; li.setAttribute("role", "button"); li.tabIndex = 0;
+    li.setAttribute("data-ticker", t); li.setAttribute("data-name", name); li.setAttribute("data-color", "blue");
+    li.setAttribute("data-status", "נוספה למעקב"); li.setAttribute("data-dyn", "1"); li.setAttribute("data-cat", "");
+    li.innerHTML = '<div class="wa-avatar wa-avatar--blue"></div><div class="wa-contact-body"><div class="wa-contact-top">' +
+      '<span class="wa-contact-name"></span><span class="wa-contact-time"></span></div><div class="wa-contact-bottom">' +
+      '<span class="wa-contact-preview"></span></div></div>';
+    li.querySelector(".wa-avatar").textContent = t;
+    var nm = li.querySelector(".wa-contact-name"); nm.textContent = name + " "; nm.appendChild(el("span", "wa-contact-ticker", t));
+    li.querySelector(".wa-contact-preview").textContent = "נוספה למעקב · עדכונים יופיעו כאן";
+    first.parentNode.insertBefore(li, first);
+    var th = el("div", "wa-thread"); th.setAttribute("data-thread", t); th.setAttribute("data-dyn", "1"); th.setAttribute("hidden", "hidden");
+    th.appendChild(el("div", "wa-encryption-chip", "מניה שנוספה למעקב. עדכונים חדשים יופיעו כאן אחרי סינון AI."));
+    firstTh.parentNode.appendChild(th);
+    li.addEventListener("click", function () { openDynContact(li); });
+  }
+  function openDynContact(li) {
+    var t = li.getAttribute("data-ticker"), i;
+    var items = document.querySelectorAll(".wa-contact-item"); for (i = 0; i < items.length; i++) items[i].classList.toggle("is-selected", items[i] === li);
+    var ths = document.querySelectorAll(".wa-thread");
+    for (i = 0; i < ths.length; i++) { if (ths[i].getAttribute("data-thread") === t) ths[i].removeAttribute("hidden"); else ths[i].setAttribute("hidden", "hidden"); }
+    li.classList.remove("has-unread"); var bd = li.querySelector(".wa-unread-badge"); if (bd) { bd.setAttribute("hidden", "hidden"); bd.style.display = "none"; }
+    var nm = document.getElementById("wa-active-name"); if (nm) nm.textContent = li.getAttribute("data-name") + " (" + t + ")";
+    var st = document.getElementById("wa-active-status"); if (st) st.textContent = li.getAttribute("data-status") || "";
+    var av = document.getElementById("wa-active-avatar"); if (av) { av.textContent = t; av.className = "wa-avatar wa-avatar--blue"; }
+    var shell = document.getElementById("wa-shell"); if (shell) shell.classList.add("mobile-chat-open");
+    var vp = document.getElementById("wa-threads-viewport"); if (vp) vp.scrollTop = vp.scrollHeight;
+  }
+  document.addEventListener("click", function (ev) {
+    var it = ev.target.closest && ev.target.closest(".wa-contact-item");
+    if (!it || it.getAttribute("data-dyn")) return;
+    var dyn = document.querySelectorAll(".wa-thread[data-dyn]"); for (var i = 0; i < dyn.length; i++) dyn[i].setAttribute("hidden", "hidden");
+  }, true);
+  document.addEventListener("input", function (ev) {
+    if (!ev.target || ev.target.id !== "wa-search-input") return;
+    var q = ev.target.value.trim().toLowerCase(), dyn = document.querySelectorAll(".wa-contact-item[data-dyn]");
+    for (var i = 0; i < dyn.length; i++) {
+      var hit = !q || (dyn[i].getAttribute("data-ticker") + " " + dyn[i].getAttribute("data-name")).toLowerCase().indexOf(q) !== -1;
+      dyn[i].style.display = hit ? "" : "none";
+    }
+  });
+  function openManage() {
+    if (!fbAuth) {
+      openSheet(function (b) {
+        b.appendChild(el("div", "bz-title", "📋 ניהול מניות"));
+        b.appendChild(el("p", "bz-text", "ניהול המניות מהאפליקציה דורש את מפתח הסימונים (FEEDBACK_TOKEN) בהגדרות המאגר."));
+        var x = el("button", "bz-btn bz-btn--primary", "סגירה"); x.type = "button"; x.addEventListener("click", function () { closeSheet(); }); b.appendChild(x);
+      });
+      return;
+    }
+    openSheet(function (b) {
+      var title = el("div", "bz-title", "📋 מניות במעקב"); b.appendChild(title);
+      b.appendChild(el("div", "bz-label", "➕ הוספת מניה"));
+      var form = el("div", "bz-add");
+      var ti = el("input", "bz-in bz-in--ticker"); ti.placeholder = "NVDA"; ti.maxLength = 10; ti.dir = "ltr";
+      ti.setAttribute("autocapitalize", "characters"); ti.setAttribute("autocomplete", "off");
+      var ni = el("input", "bz-in"); ni.placeholder = "NVIDIA"; ni.maxLength = 60; ni.dir = "ltr"; ni.setAttribute("autocomplete", "off");
+      var add = el("button", "bz-btn bz-btn--primary bz-btn--add", "➕ הוספה למעקב"); add.type = "button";
+      var f1 = el("label", "bz-field"); f1.appendChild(el("span", "bz-field-l", "טיקר")); f1.appendChild(ti);
+      var f2 = el("label", "bz-field"); f2.appendChild(el("span", "bz-field-l", "שם החברה באנגלית")); f2.appendChild(ni);
+      form.appendChild(f1); form.appendChild(f2); form.appendChild(add); b.appendChild(form);
+      var msg = el("div", "bz-hint bz-hint--info", "שם החברה כפי שהוא מופיע בכותרות חדשות. דיווחי SEC נמצאים אוטומטית לפי הטיקר. המעקב מתחיל בסריקה הבאה (עד רבע שעה).");
+      b.appendChild(msg);
+      var list = el("div", "bz-list", "טוען את הרשימה..."); b.appendChild(list);
+      function say(text, err) { msg.textContent = text; msg.classList.toggle("is-err", !!err); }
+      function act(t, action, name, okText) {
+        list.classList.add("is-busy");
+        return editStock(t, action, name).then(function () { say(okText); render(); })
+          .catch(function () { say("השמירה נכשלה. בדקו את החיבור ונסו שוב.", true); })
+          .finally(function () { list.classList.remove("is-busy"); });
+      }
+      add.addEventListener("click", function () {
+        var t = ti.value.trim().toUpperCase().replace(/\s+/g, ""), n = ni.value.trim().replace(/\s+/g, " ");
+        if (!/^[A-Z][A-Z0-9.\-]{0,9}$/.test(t)) { say("טיקר לא תקין. אותיות באנגלית, למשל NVDA או BRK.B.", true); ti.focus(); return; }
+        if (n.length < 2) { say("חסר שם החברה באנגלית, למשל NVIDIA.", true); ni.focus(); return; }
+        var W = liveList() || [];
+        for (var i = 0; i < W.length; i++) if (W[i].t === t && !((edits || {}).remove || {})[t]) { say(t + " כבר במעקב.", true); return; }
+        add.disabled = true;
+        act(t, "add", n, t + " נוספה. המעקב מתחיל בסריקה הבאה (עד רבע שעה).").then(function () { ti.value = ""; ni.value = ""; add.disabled = false; });
+      });
+      function row(t, name, badge, btnText, btnCls, onClick) {
+        var r = el("div", "bz-row");
+        var tx = el("div", "bz-row-tx"); tx.appendChild(el("span", "bz-tic", t)); tx.appendChild(el("span", "bz-nm", name));
+        if (badge) tx.appendChild(el("span", "bz-badge", badge));
+        r.appendChild(tx);
+        var btn = el("button", "bz-mini " + btnCls, btnText); btn.type = "button"; btn.addEventListener("click", onClick); r.appendChild(btn);
+        return r;
+      }
+      function render() {
+        var W = liveList() || [], d = edits || {}, add = d.add || {}, rem = d.remove || {}, inList = {};
+        W.forEach(function (w) { inList[w.t] = w; });
+        list.innerHTML = "";
+        var newOnes = Object.keys(add).filter(function (t) { return !inList[t]; });
+        var current = W.slice().sort(function (a, b2) { return a.t < b2.t ? -1 : 1; });
+        var gone = Object.keys(rem).filter(function (t) { return !inList[t] && !add[t]; });
+        title.textContent = "📋 מניות במעקב (" + (current.length - current.filter(function (w) { return rem[w.t]; }).length + newOnes.length) + ")";
+        newOnes.forEach(function (t) {
+          list.appendChild(row(t, add[t].name, "ממתינה לסריקה", "ביטול", "bz-mini--ghost", function () { act(t, "undo", "", "ההוספה של " + t + " בוטלה."); }));
+        });
+        current.forEach(function (w) {
+          if (rem[w.t]) list.appendChild(row(w.t, w.n, "תוסר בסריקה הבאה", "ביטול", "bz-mini--ghost", function () { act(w.t, "undo", "", w.t + " נשארת במעקב."); }));
+          else list.appendChild(row(w.t, w.n, w.added ? "נוספה מהאפליקציה" : "", "הסרה", "bz-mini--danger", function () {
+            if (!confirm("להסיר את " + w.n + " (" + w.t + ") מהמעקב? ההודעות שלה יוסתרו, ואפשר להחזיר אותה בכל עת.")) return;
+            act(w.t, "remove", "", w.t + " תוסר מהמעקב בסריקה הבאה.");
+          }));
+        });
+        if (gone.length) {
+          list.appendChild(el("div", "bz-label", "הוסרו מהמעקב"));
+          gone.forEach(function (t) { list.appendChild(row(t, "", "", "החזרה", "bz-mini--ghost", function () { act(t, "undo", "", t + " תחזור למעקב בסריקה הבאה."); })); });
+        }
+        if (!W.length) list.appendChild(el("p", "bz-text", "הרשימה תופיע אחרי הסריקה הבאה."));
+      }
+      readVar("WATCHLIST_EDITS").then(function (r) { edits = r.data || {}; render(); })
+        .catch(function () { edits = edits || {}; render(); say("לא הצלחתי לקרוא שינויים קודמים. הרשימה עשויה להיות חלקית.", true); });
+    });
+  }
+  function startVotes() {
+    getJSON("fb.enc").then(dec).then(function (txt) {
+      fbAuth = JSON.parse(txt);
+      document.body.classList.add("votes-on");
+      syncVotes(); flushVotes();
+      readVar("WATCHLIST_EDITS").then(function (r) { edits = r.data || {}; applyWatchlist(); }).catch(function () {});
+      setInterval(syncVotes, 90000);
+    }).catch(function () { fbAuth = null; document.body.classList.remove("votes-on"); });
+  }
+  function showLearned() {
+    var L = (meta && meta.learned) || {}, V = (meta && meta.votes) || {};
+    var ov = el("div", "wa-install-ov"), card = el("div", "wa-install-card wa-learn-card");
+    card.appendChild(el("h3", null, "מה המערכת למדה מהסימונים שלכם"));
+    if (!document.body.classList.contains("votes-on")) {
+      card.appendChild(el("p", null, "הסימון עוד לא הופעל: חסר מפתח הסימונים (FEEDBACK_TOKEN) בהגדרות המאגר."));
+    } else if (!L.rules_he || !L.rules_he.length) {
+      card.appendChild(el("p", null, "עוד אין כללים. סמנו 👍 על ידיעות שאתם רוצים ו-👎 על ידיעות מיותרות (גם ברשימת המסוננות). פעם ביום, אחרי לפחות 5 סימונים, המערכת מסכמת מהם כללים ומפעילה אותם בסינון."));
+    } else {
+      var ol = el("ol"); L.rules_he.forEach(function (r) { ol.appendChild(el("li", null, r)); }); card.appendChild(ol);
+      var when = L.at ? pubFmt.format(new Date(L.at)).replace(",", " ·") : "";
+      card.appendChild(el("p", "wa-learn-foot", "נלמד לאחרונה: " + when + " · מתוך " + (L.votes_used || 0) + " סימונים"));
+    }
+    card.appendChild(el("p", "wa-learn-foot", "סימונים פעילים: 👍 " + (V.up || 0) + " · 👎 " + (V.down || 0) +
+      ". סימון חדש נכנס לדוגמאות כבר בסריקה הבאה, והכללים מתעדכנים פעם ביום."));
+    var x = el("button", "wa-install-close", "סגירה"); x.type = "button";
+    x.addEventListener("click", function () { ov.remove(); });
+    ov.addEventListener("click", function (e) { if (e.target === ov) ov.remove(); });
+    card.appendChild(x); ov.appendChild(card); document.body.appendChild(ov);
   }
 
   /* ---------------- filtered panel ---------------- */
@@ -1046,6 +1516,10 @@ body.show-filtered .wa-msg--filtered { display:block; }
       row.appendChild(top);
       var t = el("div", "wa-frow-title", a.headline || a.he || ""); t.dir = "auto"; row.appendChild(t);
       var fpl = pubLine(a); if (fpl) row.appendChild(fpl);
+      row.setAttribute("data-vid", String(a.id));
+      var vb = voteBar(); vb.classList.add("wa-vote--panel"); row.appendChild(vb);
+      if (votes[a.id] == null && a.vote) votes[a.id] = a.vote;
+      paintVote(row, votes[a.id] || 0);
       if (a.url && /^https?:\/\//i.test(a.url)) {
         var ln = el("a", "wa-live-link", "פתיחת המקור ↗"); ln.href = a.url; ln.target = "_blank"; ln.rel = "noopener noreferrer"; row.appendChild(ln);
       }
@@ -1107,7 +1581,10 @@ body.show-filtered .wa-msg--filtered { display:block; }
     if (a.url && /^https?:\/\//i.test(a.url)) {
       var ln = el("a", "wa-live-link", "פתיחת המקור ↗"); ln.href = a.url; ln.target = "_blank"; ln.rel = "noopener noreferrer"; art.appendChild(ln);
     }
-    var m = el("div", "wa-msg-meta"); m.appendChild(el("span", null, timeFmt.format(when))); art.appendChild(m);
+    var m = el("div", "wa-msg-meta"); m.appendChild(voteBar()); m.appendChild(el("span", null, timeFmt.format(when))); art.appendChild(m);
+    art.setAttribute("data-vid", String(a.id));
+    if (votes[a.id] == null && a.vote) votes[a.id] = a.vote;
+    paintVote(art, votes[a.id] || 0);
     thread.appendChild(art);
     if (!keep) {
       if (filterCount) filterCount.textContent = String(parseInt(filterCount.textContent, 10) + 1);
@@ -1127,6 +1604,7 @@ body.show-filtered .wa-msg--filtered { display:block; }
     getJSON("alerts.enc").then(dec).then(function (txt) {
       var d = JSON.parse(txt);
       meta = d.meta || {};
+      applyWatchlist();
       (d.alerts || []).forEach(function (a) { if (a.id > lastId) { addMessage(a); lastId = a.id; } });
       store.set(SEEN_STORE, String(lastId));
       firstLoad = false;
