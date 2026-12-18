@@ -195,7 +195,7 @@ Repeating a story he was already told is the worst outcome of all: a miss costs 
 
 You get numbered headlines, each tagged with the company it was found for, and RECENT headlines already delivered per company.
 Return JSON only:
-{"results":[{"i":<n>,"about_company":true|false,"score":1-5,"category":"<earnings|guidance|m&a|analyst|regulatory|legal|security|product|partnership|management|capital|index|sector|market_chatter|other>","duplicate":true|false,"he":"...","why":"..."}]}
+{"results":[{"i":<n>,"about_company":true|false,"score":1-5,"category":"<earnings|guidance|m&a|analyst|regulatory|legal|security|product|partnership|management|capital|index|sector|market_chatter|other>","duplicate":true|false,"he":"..."}]}
 
 score:
  5 = market-moving new facts about the company: reported results or sales figures, guidance change, M&A or a major asset deal, major contract or order, government/regulatory/legal action, CEO or CFO change, big fine or lawsuit, breach or exploited flaw in its own products, major investment decision, index inclusion.
@@ -215,7 +215,6 @@ management and personnel items are graded by seniority and signal, never by the 
  If the headline does not make clear that the role is one of those listed under 5 or 4, score it 2.
 duplicate: judge by EVENT, not by wording. Set true whenever the item reports an event that a RECENT headline, or an earlier item in this list, already reported - even when the outlet, the angle or the wording differ, even when it adds a price tag, a figure, a quote, a reaction, an analyst's take or any further detail, and even when it is the fuller and better account. The investor has already been told; telling him again is worth nothing and is the single thing he complains about. Set false only when the new item changes the OUTCOME of that event - it was cancelled, reversed, blocked, repriced, re-awarded or settled - or when it is a plainly separate event.
 he: only when score >= {MIN} and not duplicate - a short natural Hebrew headline (up to ~14 words); keep company names and tickers in English; numbers as digits. Otherwise "".
-why: only when score >= {MIN} and not duplicate - one short Hebrew sentence: why this matters for the stock. Otherwise "".
 Return JSON only.""".replace("{MIN}", str(AI_MIN_SCORE))
 
 
@@ -1021,7 +1020,6 @@ def feedback_block(learned: dict) -> str:
 
 def _sec_fallback(it: dict) -> None:
     score = it.get("sec_score", 5)
-    it.pop("excerpt", None)
     it.update(ai_score=score, ai_category="filing", ai_keep=1 if score >= min(AI_MIN_SCORE, 4) else 0)
 
 
@@ -1093,12 +1091,11 @@ def classify(items: List[dict], recent: Dict[str, List[str]], paused: bool = Fal
             if dup and about:
                 cat = "duplicate"
             it.update(ai_score=score, ai_category=cat, ai_keep=1 if keep else 0)
-            it.pop("excerpt", None)
-            he, why = str(r.get("he") or "").strip(), str(r.get("why") or "").strip()
+            if not keep:
+                it.pop("excerpt", None)  # a kept filing keeps its text for the brief
+            he = str(r.get("he") or "").strip()
             if keep and he:
                 it["he"] = he[:200]
-            if keep and why:
-                it["why"] = why[:300]
             if keep:  # new kept headlines count as "recent" for duplicates later in this scan
                 recent.setdefault(it["ticker"], []).insert(0, it["headline"])
         if start + size < len(pending) and not (AI_STATE["daily_quota"] or AI_STATE["rate_limited"]):
@@ -1113,7 +1110,7 @@ def classify(items: List[dict], recent: Dict[str, List[str]], paused: bool = Fal
 
 
 TRANSLATE_PROMPT = """Translate financial news headlines for an Israeli institutional investor.
-For each numbered item return {"results":[{"i":<n>,"he":"<short natural Hebrew headline, up to ~14 words, company names and tickers stay in English, numbers as digits>","why":"<one short Hebrew sentence: why this matters for the stock>"}]}.
+For each numbered item return {"results":[{"i":<n>,"he":"<short natural Hebrew headline, up to ~14 words, company names and tickers stay in English, numbers as digits>"}]}.
 Return JSON only."""
 
 
@@ -1132,10 +1129,170 @@ def translate_missing(alerts: List[dict], limit: int = 40) -> int:
             continue
         if r.get("he"):
             a["he"] = str(r["he"]).strip()[:200]
-            if r.get("why"):
-                a["why"] = str(r["why"]).strip()[:300]
             done += 1
     return done
+
+# ---------------------------------------------------------------------------
+# Brief: a factual paragraph from the article itself (no analysis), in English and Hebrew, with the event's date
+# ---------------------------------------------------------------------------
+BRIEF_BATCH = 5
+BRIEF_MAX_CALLS = 3        # per scan, on top of the filter's calls
+BRIEF_TRIES = 3            # scans in which a delivered item may still get its brief
+BRIEF_MAX_AGE_H = 12
+ARTICLE_CHARS = 1500
+PAGE_HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+                              "Chrome/124.0 Safari/537.36",
+                "Accept": "text/html,application/xhtml+xml", "Accept-Language": "en-US,en;q=0.8"}
+BOILER = re.compile(r"(cookie|subscribe|sign up|sign in|newsletter|all rights reserved|copyright|©|advertis|"
+                    r"privacy policy|terms of (use|service)|javascript|your browser|click here|read more|follow us|"
+                    r"get the app|download the app|this article was|reporting by|editing by)", re.I)
+BRIEF_PROMPT = """You write the short factual brief shown under a news headline to a professional equity analyst.
+For each numbered item you get the headline, the date it was published and text taken from the article itself (or from the company's filing or press release).
+Write ONLY facts that appear in that text: what happened, amounts, volumes, products, places, parties and timing. No opinion, no analysis, no "this matters because", no reaction of the market, no predictions, nothing from your own knowledge. Never invent a number.
+If the text says nothing beyond the headline, return "" for en and he.
+event_date: the day on which the reported event itself happened or was announced, as YYYY-MM-DD, when the text states it or clearly implies it (for example "on Monday" relative to the publication date); otherwise "".
+If that day differs from the publication date, the brief must say when it happened (for example "The deal was announced on 12 December.").
+Return JSON only:
+{"results":[{"i":<n>,"en":"<2-3 sentences in English, at most ~70 words>","he":"<the same paragraph in natural Hebrew; company names and tickers stay in English; numbers as digits>","title_en":"<only for an SEC filing: a short English headline stating its subject; otherwise empty>","event_date":"<YYYY-MM-DD or empty>"}]}"""
+
+
+def gnews_resolve(url: str) -> str:
+    """The publisher's own address behind a news.google.com link (the same steps a browser takes); "" if unknown."""
+    m = re.search(r"news\.google\.com/(?:rss/)?articles/([A-Za-z0-9_\-]+)", url or "")
+    if not m:
+        return url
+    aid = m.group(1)
+    try:  # older links carry the address inside them
+        raw = base64.urlsafe_b64decode(aid + "=" * (-len(aid) % 4))
+        if b"AU_yqL" not in raw:
+            hit = re.search(rb"https?://[\x21-\x7e]+", raw)
+            if hit:
+                return hit.group(0).decode("ascii", "ignore")
+    except (ValueError, TypeError):
+        pass
+    try:
+        page = requests.get(f"https://news.google.com/rss/articles/{aid}", headers=PAGE_HEADERS, timeout=12)
+        sg = re.search(r'data-n-a-sg="([^"]+)"', page.text)
+        ts = re.search(r'data-n-a-ts="([^"]+)"', page.text)
+        if page.status_code != 200 or not sg or not ts:
+            return ""
+        req = ["Fbv4je", '["garturlreq",[["X","X",["X","X"],null,null,1,1,"US:en",null,1,null,null,null,null,null,0,1],'
+                         '"X","X",1,[1,1,1],1,1,null,0,0,null,0],"' + aid + '",' + ts.group(1) + ',"' + sg.group(1) + '"]']
+        r = requests.post("https://news.google.com/_/DotsSplashUi/data/batchexecute", timeout=12,
+                          headers={**PAGE_HEADERS, "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8"},
+                          data="f.req=" + urllib.parse.quote(json.dumps([[req]])))
+        body = json.loads(r.text.split("\n\n", 1)[1])[:-2]
+        out = json.loads(body[0][2])[1]
+        return out if isinstance(out, str) and out.startswith("http") else ""
+    except (requests.RequestException, ValueError, IndexError, KeyError, TypeError):
+        return ""
+
+
+def _meta(html_text: str, *names: str) -> str:
+    for n in names:
+        for tag in re.findall(r"<meta\b[^>]*>", html_text, re.I):
+            if not re.search(r'(?:property|name)\s*=\s*["\']' + re.escape(n) + r'["\']', tag, re.I):
+                continue
+            m = re.search(r'content\s*=\s*(["\'])(.*?)\1', tag, re.I | re.S)
+            if m and len(m.group(2).strip()) >= 20:
+                return " ".join(htmllib.unescape(m.group(2)).split())
+    return ""
+
+
+def page_text(html_text: str) -> str:
+    """The lead of an article page: its own summary line and first real paragraphs."""
+    html_text = html_text[:800000]
+    desc = _meta(html_text, "og:description", "description", "twitter:description")
+    body = re.sub(r"(?is)<(script|style|noscript|nav|header|footer|aside|form)[^>]*>.*?</\1>", " ", html_text)
+    art = re.search(r"(?is)<article[^>]*>(.*?)</article>", body)
+    paras = []
+    for p in re.findall(r"(?is)<p[^>]*>(.*?)</p>", art.group(1) if art else body):
+        t = " ".join(htmllib.unescape(re.sub(r"<[^>]+>", " ", p)).split())
+        if len(t) >= 60 and not BOILER.search(t) and t not in paras and t != desc:
+            paras.append(t)
+        if sum(len(x) for x in paras) > ARTICLE_CHARS:
+            break
+    text = " ".join(([desc] if desc else []) + paras)
+    return text[:ARTICLE_CHARS] if len(text) >= 50 else ""
+
+
+def article_text(it: dict) -> str:
+    """Text to build the brief from; "" when the page cannot be read. A Google News item gets its real address."""
+    if it.get("kind") == "sec":
+        return it.get("excerpt") or ""
+    url = it.get("url") or ""
+    if "news.google.com" in url:
+        real = gnews_resolve(url)
+        if not real:
+            return ""
+        it["url"], it["gurl"] = real, url
+        url = real
+    try:
+        r = requests.get(url, headers=PAGE_HEADERS, timeout=15)
+    except requests.RequestException:
+        return ""
+    if r.status_code != 200 or "html" not in r.headers.get("Content-Type", "html"):
+        return ""
+    return page_text(r.text)
+
+
+def add_briefs(alerts: List[dict]) -> dict:
+    """Gives recently delivered items their factual paragraph. A few AI calls per scan at most."""
+    now = datetime.now(timezone.utc)
+    cut = (now - timedelta(hours=BRIEF_MAX_AGE_H)).isoformat()
+    todo = [a for a in alerts if a.get("ai_keep", 1) and a.get("kind") in ("news", "sec") and "brief_en" not in a
+            and not a.get("no_text") and int(a.get("brief_tries", 0)) < BRIEF_TRIES
+            and (a.get("created_at") or "") >= cut][-BRIEF_BATCH * BRIEF_MAX_CALLS:]
+    if not todo or not AI_API_KEY:
+        return {"todo": len(todo), "done": 0}
+    with ThreadPoolExecutor(max_workers=6) as pool:
+        texts = list(pool.map(article_text, todo))
+    ready = []
+    for a, t in zip(todo, texts):
+        if t:
+            ready.append((a, t))
+        else:
+            a["brief_tries"] = int(a.get("brief_tries", 0)) + 1
+            if a["brief_tries"] >= 2 or a.get("kind") == "sec":
+                a["no_text"] = True  # the page cannot be read: the item stays a headline with a link
+    done = 0
+    for n in range(0, len(ready), BRIEF_BATCH):
+        if AI_STATE["daily_quota"] or AI_STATE["rate_limited"]:
+            break
+        chunk = ready[n:n + BRIEF_BATCH]
+        lines = []
+        for i, (a, t) in enumerate(chunk):
+            head = a.get("he") if a.get("kind") == "sec" else a.get("headline")
+            lines.append(f"[{i}] Company: {WATCHLIST.get(a['ticker'], {}).get('name', a['ticker'])} ({a['ticker']})"
+                         f" | Published: {(a.get('published') or a.get('created_at') or '')[:16]}"
+                         f" | {'SEC filing' if a.get('kind') == 'sec' else 'Headline'}: {head}\nText: {t}")
+        out = ai_call("\n\n".join(lines), system=BRIEF_PROMPT)
+        results = (out or {}).get("results") if isinstance(out, dict) else None
+        got = set()
+        for r in results if isinstance(results, list) else []:
+            try:
+                a = chunk[int(r.get("i"))][0]
+            except (TypeError, ValueError, IndexError):
+                continue
+            got.add(id(a))
+            a["brief_en"] = str(r.get("en") or "").strip()[:700]
+            a["brief_he"] = str(r.get("he") or "").strip()[:700]
+            ed = str(r.get("event_date") or "").strip()
+            if re.fullmatch(r"\d{4}-\d{2}-\d{2}", ed):
+                a["event_date"] = ed
+            if a.get("kind") == "sec" and r.get("title_en"):
+                a["title_en"] = str(r["title_en"]).strip()[:200]
+            a.pop("excerpt", None)
+            done += 1
+        for a, _ in chunk:
+            if id(a) not in got:
+                a["brief_tries"] = int(a.get("brief_tries", 0)) + 1
+        if n + BRIEF_BATCH < len(ready):
+            time.sleep(15)
+    for a in todo:
+        if a.get("no_text") or int(a.get("brief_tries", 0)) >= BRIEF_TRIES:
+            a.pop("excerpt", None)
+    return {"todo": len(todo), "texts": len(ready), "done": done}
 
 
 # ---------------------------------------------------------------------------
@@ -1293,6 +1450,17 @@ def main() -> None:
         kept += 1 if it.get("ai_keep", 1) else 0
     cutoff = (datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)).isoformat()
     alerts = [a for a in alerts if a["created_at"] >= cutoff][-MAX_ALERTS:]
+    for a in alerts:
+        if not a.get("ai_keep", 1):
+            a.pop("excerpt", None)
+    brief_stats = {}
+    if not paused_until and not AI_STATE["rate_limited"] and not AI_STATE["daily_quota"]:
+        try:
+            time.sleep(5)
+            brief_stats = add_briefs(alerts)
+        except Exception as exc:  # noqa: BLE001 - the brief must never stop the scan
+            print(f"brief error: {type(exc).__name__}")
+    print(f"briefs: {brief_stats}")
     seen_cut = (datetime.now(timezone.utc) - timedelta(days=SEEN_DAYS)).isoformat()
     seen = {h: t for h, t in scan.seen.items() if t >= seen_cut}
 
@@ -1303,7 +1471,7 @@ def main() -> None:
         "watchlist": [{"t": t, "n": m["name"], "added": bool(m.get("added")), "sec": bool(m.get("cik"))} for t, m in WATCHLIST.items()], "learned": {"rules_he": learned.get("rules_he") or [], "at": learned.get("at"),
                                          "votes_used": learned.get("votes_used", 0)},
         "scan_seconds": round(time.time() - t0), "waiting_for_ai": len(unrated), "translated_old": translated,
-        "ai_paused_until": paused_until or None, "ai_calls": AI_STATE["calls"],
+        "ai_paused_until": paused_until or None, "ai_calls": AI_STATE["calls"], "briefs": brief_stats,
         "ai_exhausted": exhausted_until, "ai_errors": AI_STATE["errors"][-6:], "ai_models_used": sorted(AI_STATE["used"]),
         "ai_fail_streak": 0 if ai_stats.get("ai_ok") else int(prev_meta.get("ai_fail_streak", 0)) + 1, "dropped_unrated": dropped, **ai_stats,
     }
