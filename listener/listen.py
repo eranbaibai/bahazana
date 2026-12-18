@@ -647,7 +647,8 @@ class Scan:
             if r.status_code != 200:
                 self.errors += 1
                 return
-            for art in r.json()[:5]:
+            seed = self.is_new(ticker, "fh:__seeded__")  # first run for this ticker: remember, do not flood
+            for art in r.json()[:15]:
                 head = (art.get("headline") or "").strip()
                 aid = str(art.get("id") or art.get("url") or head)
                 try:
@@ -658,9 +659,12 @@ class Scan:
                 if problem:
                     self._skip(problem)
                     continue
-                if head and self.is_new(ticker, f"fh:{aid}"):
+                if head and self.is_new(ticker, f"fh:{aid}") and not seed:
                     self.add(ticker, "news", art.get("source") or "News", head, art.get("summary") or "",
                              art.get("url") or "", pub)
+                    summ = " ".join(str(art.get("summary") or "").split())
+                    if len(summ) >= 60:
+                        self.items[-1]["fh_summary"] = summ[:ARTICLE_CHARS]
         except (requests.RequestException, ValueError):
             self.errors += 1
 
@@ -1229,11 +1233,12 @@ def article_text(it: dict) -> str:
         url = real
     try:
         r = requests.get(url, headers=PAGE_HEADERS, timeout=15)
+        text = page_text(r.text) if r.status_code == 200 and "html" in r.headers.get("Content-Type", "html") else ""
     except requests.RequestException:
-        return ""
-    if r.status_code != 200 or "html" not in r.headers.get("Content-Type", "html"):
-        return ""
-    return page_text(r.text)
+        text = ""
+    if len(text) < 200 and it.get("fh_summary"):
+        text = (it["fh_summary"] + " " + text).strip()[:ARTICLE_CHARS]
+    return text
 
 
 def add_briefs(alerts: List[dict]) -> dict:
@@ -1283,6 +1288,7 @@ def add_briefs(alerts: List[dict]) -> dict:
             if a.get("kind") == "sec" and r.get("title_en"):
                 a["title_en"] = str(r["title_en"]).strip()[:200]
             a.pop("excerpt", None)
+            a.pop("fh_summary", None)
             done += 1
         for a, _ in chunk:
             if id(a) not in got:
@@ -1350,10 +1356,9 @@ def main() -> None:
     for ticker, meta in WATCHLIST.items():
         try:
             scan.sec(ticker, meta.get("cik", ""))
-            if FINNHUB_API_KEY:
+            scan.rss(ticker, meta["name"])
+            if FINNHUB_API_KEY:  # a second, independent source next to Google News
                 scan.finnhub(ticker)
-            else:
-                scan.rss(ticker, meta["name"])
         except Exception as exc:  # noqa: BLE001
             scan.errors += 1
             print(f"collector error: {type(exc).__name__}")
@@ -1453,6 +1458,7 @@ def main() -> None:
     for a in alerts:
         if not a.get("ai_keep", 1):
             a.pop("excerpt", None)
+            a.pop("fh_summary", None)
     brief_stats = {}
     if not paused_until and not AI_STATE["rate_limited"] and not AI_STATE["daily_quota"]:
         try:
