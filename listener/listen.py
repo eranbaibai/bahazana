@@ -531,6 +531,10 @@ class Scan:
         self.items: List[dict] = []
         self.errors = 0
         self.stale: Dict[str, int] = {}
+        self.fh: Dict[str, int] = {}
+
+    def _fh(self, key: str, n: int = 1) -> None:
+        self.fh[key] = self.fh.get(key, 0) + n
 
     def _skip(self, why: str) -> None:
         self.stale[why] = self.stale.get(why, 0) + 1
@@ -644,11 +648,16 @@ class Scan:
         try:
             r = requests.get("https://finnhub.io/api/v1/company-news", timeout=15, params={
                 "symbol": ticker, "from": yday, "to": today, "token": FINNHUB_API_KEY})
+            self._fh(f"http_{r.status_code}")
             if r.status_code != 200:
                 self.errors += 1
                 return
             seed = self.is_new(ticker, "fh:__seeded__")  # first run for this ticker: remember, do not flood
-            for art in r.json()[:15]:
+            arts = r.json() if isinstance(r.json(), list) else []
+            self._fh("articles", len(arts))
+            if seed:
+                self._fh("seeded_tickers")
+            for art in arts[:15]:
                 head = (art.get("headline") or "").strip()
                 aid = str(art.get("id") or art.get("url") or head)
                 try:
@@ -660,12 +669,14 @@ class Scan:
                     self._skip(problem)
                     continue
                 if head and self.is_new(ticker, f"fh:{aid}") and not seed:
+                    self._fh("added")
                     self.add(ticker, "news", art.get("source") or "News", head, art.get("summary") or "",
                              art.get("url") or "", pub)
                     summ = " ".join(str(art.get("summary") or "").split())
                     if len(summ) >= 60:
                         self.items[-1]["fh_summary"] = summ[:ARTICLE_CHARS]
-        except (requests.RequestException, ValueError):
+        except (requests.RequestException, ValueError) as exc:
+            self._fh(type(exc).__name__)
             self.errors += 1
 
     def rss(self, ticker: str, name: str) -> None:
@@ -1154,6 +1165,7 @@ BRIEF_PROMPT = """You write the short factual brief shown under a news headline 
 For each numbered item you get the headline, the date it was published and text taken from the article itself (or from the company's filing or press release).
 Write ONLY facts that appear in that text: what happened, amounts, volumes, products, places, parties and timing. No opinion, no analysis, no "this matters because", no reaction of the market, no predictions, nothing from your own knowledge. Never invent a number.
 If the text says nothing beyond the headline, return "" for en and he.
+Hebrew text uses Hebrew letters only (never Arabic letters); company names and tickers stay in English.
 event_date: the day on which the reported event itself happened or was announced, as YYYY-MM-DD, when the text states it or clearly implies it (for example "on Monday" relative to the publication date); otherwise "".
 If that day differs from the publication date, the brief must say when it happened (for example "The deal was announced on 12 December.").
 Return JSON only:
@@ -1472,7 +1484,7 @@ def main() -> None:
 
     meta = {
         "last_run": now, "repo": os.environ.get("GITHUB_REPOSITORY", ""),
-        "runs": int(prev_meta.get("runs", 0)) + 1, "source_errors": scan.errors, "skipped_by_date": scan.stale, "official": official_stats,
+        "runs": int(prev_meta.get("runs", 0)) + 1, "source_errors": scan.errors, "skipped_by_date": scan.stale, "finnhub": scan.fh if FINNHUB_API_KEY else "no key", "official": official_stats,
         "votes": vote_stats,
         "watchlist": [{"t": t, "n": m["name"], "added": bool(m.get("added")), "sec": bool(m.get("cik"))} for t, m in WATCHLIST.items()], "learned": {"rules_he": learned.get("rules_he") or [], "at": learned.get("at"),
                                          "votes_used": learned.get("votes_used", 0)},
