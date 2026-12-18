@@ -603,6 +603,21 @@ body { background: #f0f2f5; }
 .wa-live-summary { margin-top:4px; opacity:0.8; font-size:0.92em; }
 .wa-live-title { font-weight:600; }
 .wa-live-why { margin-top:4px; color:#3b4a54; }
+html[lang=en] .bz-arch { display:none !important; }
+.wa-live-brief { margin:6px 0 2px; }
+.wa-live-brief-text { margin:0; color:#202c33; line-height:1.5; font-size:14.2px; text-align:start; }
+.wa-live-event { font-size:12.5px; color:#54656f; margin-bottom:3px; }
+.wa-live-brief.is-old-event .wa-live-event { color:#b4570b; font-weight:600; }
+.wa-live-notext { font-size:12.5px; color:#8696a0; font-style:italic; }
+html[dir=ltr] .arb, html[dir=ltr] .wa-install-card, html[dir=ltr] .bz-sheet, html[dir=ltr] .bz-menu { direction:ltr; text-align:left; }
+html[dir=ltr] .arb-num { text-align:right; }
+html[dir=ltr] .wa-shell, html[dir=ltr] .bz-menu, html[dir=ltr] .wa-fpanel, html[dir=ltr] #login-screen, html[dir=ltr] .wa-install-ov { direction:ltr; }
+html[dir=ltr] .bz-menu-item { text-align:left; }
+html[dir=ltr] .wa-back-btn svg { transform:scaleX(-1); }
+html[dir=ltr] .arb-big { text-align:left; }
+html[dir=ltr] .arb-grp > summary::before { content:"▸"; }
+html[dir=ltr] .arb-grp[open] > summary::before { transform:rotate(90deg); }
+
 .wa-live-en { margin-top:6px; font-size:0.8em; color:#8696a0; text-align:left; unicode-bidi:plaintext; }
 .wa-app-subtitle.is-offline { color:#d9534f; }
 .wa-msg--filtered { display:none; opacity:0.55; border:1px dashed #b0b8bd; }
@@ -941,10 +956,102 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
   var REASONS = [["small", "קטן / לא מהותי"], ["dup", "כבר ידעתי (כפילות)"], ["old", "ישן"],
                  ["notabout", "לא באמת על החברה"], ["noise", "פרשנות / רעש"], ["topic", "הנושא לא מעניין"]];
   var REASON_HE = {}; REASONS.forEach(function (r) { REASON_HE[r[0]] = r[1]; });
+
+  /* ---------------- language: English by default, Hebrew from the ⋮ menu (saved per device) ---------------- */
+  var LANG = "en"; try { LANG = localStorage.getItem("bhz_lang") || "en"; } catch (e) {}
+  var EN = LANG !== "he";
+  document.documentElement.lang = EN ? "en" : "he"; document.documentElement.dir = EN ? "ltr" : "rtl";
+  function L(he, en) { return EN ? en : he; }
+  var LOC = EN ? "en-GB" : "he-IL";
+  var TR = {"בהאזנה": "Bahazana", "ב": "B", "השיחה מתעדכנת אוטומטית": "The chat updates automatically", "סיסמה": "Password", "כניסה": "Sign in", "לזכור אותי במכשיר הזה": "Remember me on this device", "📲 התקנה כאפליקציה בטלפון או במחשב": "📲 Install as an app on your phone or computer", "סיסמה שגויה": "Wrong password", "השבוע": "This week", "דיווחים וחדשות": "Filings & news", "אין עדכונים עדיין · ממתין לידיעה הבאה": "No updates yet · waiting for the next item", "אין עדכונים עדיין. ידיעות חדשות יופיעו כאן אחרי סינון AI.": "No updates yet. New items will appear here after AI filtering.", "עדכונים חדשים נכנסים לתחתית השיחה, אחרי סינון AI.": "New items arrive at the bottom of the chat, after AI filtering.", "חזרה לרשימת המניות": "Back to the stock list", "חיפוש סימול או שם חברה (למשל ANT, CIEN, JPM)...": "Search a ticker or company (e.g. ANT, CIEN, JPM)...", "סינון צ׳אטים": "Filter chats", "עדכונים חיים · ": "Live updates · ", "דיווח SEC": "SEC filing", "🏢 הודעה רשמית של החברה": "🏢 Official company release", "📰 הודעה לעיתונות": "📰 Press release", "חדשות": "News", "סונן · ": "Filtered · ", "פתיחת המקור ↗": "Open source ↗", "רלוונטי - כזה אני רוצה": "Relevant - I want items like this", "לא רלוונטי - לא להציג כאלה": "Not relevant - don't show items like this", "שיתוף": "Share", "שיתוף ההודעה": "Share this item", "וואטסאפ": "WhatsApp", "וואטסאפ עסקי / אחר": "WhatsApp Business / other", "העתקת הטקסט": "Copy text", "הועתק ✓": "Copied ✓", "סמנו והעתיקו ידנית": "Select and copy manually", "סריקה אחרונה ": "Last scan ", "ממתין לסריקה הראשונה": "Waiting for the first scan", "מכסת AI נוצלה · חוזר ב-": "AI quota used up · back at ", "סינון AI פעיל": "AI filter active", "ה-AI לא ענה בסריקה האחרונה · ננסה שוב בסריקה הבאה": "The AI did not answer in the last scan · retrying next scan", "מודל: ": "Model: ", "מכסת AI נוצלה": "AI quota used up", " · לא הגיב": " · no answer", "קטן / לא מהותי": "Minor / immaterial", "כבר ידעתי (כפילות)": "Already knew (duplicate)", "ישן": "Old news", "לא באמת על החברה": "Not really about the company", "פרשנות / רעש": "Commentary / noise", "הנושא לא מעניין": "Topic not of interest", "👍 סימנת שהידיעה רלוונטית": "👍 You marked this item relevant", "👎 למה הידיעה לא רלוונטית?": "👎 Why is this item not relevant?", "בחרו סיבה:": "Pick a reason:", "✏️ ו/או כתבו במילים שלכם (מומלץ, נותן למערכת הקשר):": "✏️ And/or write it in your own words (recommended, it gives the system context):", "✏️ רוצים להסביר למה? (לא חובה)": "✏️ Want to say why? (optional)", "למשל: בריו טינטו מעניינים אותי רק חוזים מעל חצי מיליארד דולר": "e.g. For Rio Tinto I only care about contracts above half a billion dollars", "למשל: כל חוזה ממשלתי בתחום הביטחון מעניין אותי": "e.g. Every government defense contract interests me", "שמירת הסימון": "Save vote", "שמירה עם ההסבר": "Save with the note", "דלג, בלי הסבר": "Skip, no note", "ביטול": "Cancel", "חובה לבחור סיבה או לכתוב כמה מילים. בלי זה הסימון לא יישמר.": "Pick a reason or write a few words. Without it the vote is not saved.", "השמירה נכשלה. בדקו את החיבור ונסו שוב.": "Saving failed. Check the connection and try again.", "מה המערכת למדה מהסימונים": "What the system learned from your votes", "מה המערכת למדה מהסימונים שלכם": "What the system learned from your votes", "הסימון עוד לא הופעל: חסר מפתח הסימונים (FEEDBACK_TOKEN) בהגדרות המאגר.": "Voting is not active yet: the voting key (FEEDBACK_TOKEN) is missing in the repository settings.", "עוד אין כללים. סמנו 👍 על ידיעות שאתם רוצים ו-👎 על ידיעות מיותרות (גם ברשימת המסוננות). פעם ביום, אחרי לפחות 5 סימונים, המערכת מסכמת מהם כללים ומפעילה אותם בסינון.": "No rules yet. Mark 👍 on items you want and 👎 on unnecessary ones (also in the filtered list). Once a day, after at least 5 votes, the system turns them into rules for the filter.", "נלמד לאחרונה: ": "Last learned: ", "→ חזרה": "← Back", "חזרה": "Back", "הבנתי": "Got it", "עוד": "More", "✕ סגירה": "✕ Close", "התקנה כאפליקציה": "Install as an app", "סריקה עכשיו (נפתח ב-GitHub)": "Scan now (opens GitHub)", "יציאה (שכחת הסיסמה במכשיר)": "Sign out (forget the password on this device)", "לצאת? בכניסה הבאה תתבקש הסיסמה.": "Sign out? You will need the password next time.", "הצגת ידיעות שה-AI סינן": "Show items the AI filtered out", "אין ידיעות מסוננות": "No filtered items", "ניהול מניות במעקב": "Manage tracked stocks", "📋 ניהול מניות": "📋 Manage stocks", "📋 מניות במעקב": "📋 Tracked stocks", "➕ הוספת מניה": "➕ Add a stock", "טיקר": "Ticker", "שם החברה באנגלית": "Company name in English", "➕ הוספה למעקב": "➕ Add to tracking", "שם החברה כפי שהוא מופיע בכותרות חדשות. דיווחי SEC נמצאים אוטומטית לפי הטיקר. המעקב מתחיל בסריקה הבאה (עד רבע שעה).": "The company name as it appears in news headlines. SEC filings are found automatically by ticker. Tracking starts at the next scan (within 15 minutes).", "טיקר לא תקין. אותיות באנגלית, למשל NVDA או BRK.B.": "Invalid ticker. English letters, e.g. NVDA or BRK.B.", "חסר שם החברה באנגלית, למשל NVIDIA.": "The English company name is missing, e.g. NVIDIA.", "טוען את הרשימה...": "Loading the list...", "טוען נתונים...": "Loading data...", "טוען...": "Loading...", "הרשימה תופיע אחרי הסריקה הבאה.": "The list appears after the next scan.", "לא הצלחתי לקרוא שינויים קודמים. הרשימה עשויה להיות חלקית.": "Could not read earlier changes. The list may be incomplete.", "ניהול המניות מהאפליקציה דורש את מפתח הסימונים (FEEDBACK_TOKEN) בהגדרות המאגר.": "Managing stocks from the app needs the voting key (FEEDBACK_TOKEN) in the repository settings.", "הסרה": "Remove", "החזרה": "Restore", "ממתינה לסריקה": "Waiting for the scan", "תוסר בסריקה הבאה": "Removed at the next scan", "נוספה מהאפליקציה": "Added from the app", "הוסרו מהמעקב": "Removed from tracking", "נוספה למעקב": "Added to tracking", "נוספה למעקב · עדכונים יופיעו כאן": "Added to tracking · updates will appear here", "מניה שנוספה למעקב. עדכונים חדשים יופיעו כאן אחרי סינון AI.": "A newly tracked stock. New items will appear here after AI filtering.", " נוספה. המעקב מתחיל בסריקה הבאה (עד רבע שעה).": " added. Tracking starts at the next scan (within 15 minutes).", " כבר במעקב.": " is already tracked.", " תוסר מהמעקב בסריקה הבאה.": " will be removed at the next scan.", " תחזור למעקב בסריקה הבאה.": " will be tracked again from the next scan.", " נשארת במעקב.": " stays tracked.", "ההוספה של ": "Adding ", " בוטלה.": " was cancelled.", "להסיר את ": "Remove ", ") מהמעקב? ההודעות שלה יוסתרו, ואפשר להחזיר אותה בכל עת.": ") from tracking? Its messages will be hidden, and you can restore it any time.", "לא ניתן לטעון עדכונים · ננסה שוב": "Cannot load updates · retrying", "לא ניתן לטעון: ": "Cannot load: ", "פותח...": "Opening...", "עודכן ": "Updated ", "עדכון אחרון ": "Last update ", "פורסם ": "Published ", "פורסם: ": "Published: ", "התקנה באייפון או באייפד": "Install on iPhone or iPad", "התקנה באנדרואיד": "Install on Android", "התקנה ב-Chrome": "Install in Chrome", "התקנה ב-Edge": "Install in Edge", "התקנה בספארי במק": "Install in Safari on Mac", "התקנה בדפדפן של סמסונג": "Install in Samsung Internet", "פיירפוקס לא תומך בהתקנה": "Firefox does not support installing", "הדף נפתח בתוך אפליקציה אחרת": "The page opened inside another app", "לחץ על כפתור השיתוף ⎙ (בספארי: בתחתית המסך. בכרום: בפינה העליונה).": "Tap the share button ⎙ (Safari: at the bottom. Chrome: at the top).", "גלול מטה ובחר \"הוסף למסך הבית\".": "Scroll down and choose \"Add to Home Screen\".", "לחץ \"הוסף\". הסמל של בהאזנה יופיע במסך הבית.": "Tap \"Add\". The Bahazana icon appears on the home screen.", "לחץ על התפריט ⋮ בפינה העליונה של Chrome.": "Tap the ⋮ menu at the top of Chrome.", "בחר \"התקנת אפליקציה\" או \"הוספה למסך הבית\".": "Choose \"Install app\" or \"Add to Home screen\".", "לחץ על סמל ההתקנה בשורת הכתובת (מסך עם חץ), או:": "Click the install icon in the address bar (a screen with an arrow), or:", "תפריט ⋮ ← \"העברה, שמירה ושיתוף\" ← \"התקנת הדף כאפליקציה\".": "Menu ⋮ → \"Cast, save and share\" → \"Install page as app\".", "לחץ על התפריט ⋯ בפינה העליונה.": "Click the ⋯ menu at the top.", "בחר \"אפליקציות\" ואז \"התקן אתר זה כאפליקציה\".": "Choose \"Apps\" and then \"Install this site as an app\".", "בתפריט העליון: קובץ ← \"הוסף ל-Dock\".": "In the top menu: File → \"Add to Dock\".", "לחץ על התפריט ≡ בתחתית המסך.": "Tap the ≡ menu at the bottom.", "בחר \"הוסף דף אל\" ואז \"מסך הבית\".": "Choose \"Add page to\" and then \"Home screen\".", "פתח את הכתובת ב-Chrome, Edge או Safari ובחר בתפריט \"הוספה למסך הבית\" או \"התקנה\".": "Open the address in Chrome, Edge or Safari and choose \"Add to Home screen\" or \"Install\" in the menu.", "הדפדפן שבתוך וואטסאפ, ג'ימייל, לינקדאין וכו' לא מאפשר התקנה.": "The browser inside WhatsApp, Gmail, LinkedIn etc. cannot install apps.", "לחץ על ⋯ או על סמל המצפן, ובחר \"פתיחה בדפדפן\" (Safari או Chrome).": "Tap ⋯ or the compass icon and choose \"Open in browser\" (Safari or Chrome).", "שם לחץ שוב על כפתור ההתקנה.": "Then tap the install button again.", "פתח את הכתובת הזו ב-Chrome או ב-Edge, היכנס, ולחץ שם על כפתור ההתקנה.": "Open this address in Chrome or Edge, sign in, and tap the install button there.", "📊 ארביטראז'": "📊 Arbitrage", "לוח ארביטראז'": "Arbitrage board", "חי": "Live", "סגירה": "Close", "סגירה ": "Close ", "ניו יורק": "New York", "ניו יורק ": "New York ", "ת\"א": "TLV", "ת\"א ": "TLV ", "מחיר מקומי: ": "Local price: ", "סטייה מהרגיל: ": "Deviation from normal: ", "רגיל: ": "Normal: ", "פרמיה בארה\"ב": "US premium", "דיסקאונט בארה\"ב": "US discount", "🇮🇱 דואליות ישראליות": "🇮🇱 Israeli dual listings", "🌍 ענקיות העולם": "🌍 Global giants", "פרמיה חציונית בניו יורק · ": "Median New York premium · ", "מסחר חופף": "overlapping trading", "לפי מחירים אחרונים": "by latest prices", "לעומת ממוצע 30 יום: ": "vs 30-day average: ", "⚖️ אין פער סנטימנט משמעותי": "⚖️ No meaningful sentiment gap", " לעומת הרגיל": " versus normal", "📈 משקיעי ארה\"ב אופטימיים יותר מהשוק ב": "📈 US investors are more optimistic than the market in ", "📉 משקיעי ארה\"ב זהירים יותר מהשוק ב": "📉 US investors are more cautious than the market in ", "החריגים: הכי רחוקים מהפער הרגיל שלהם": "Outliers: furthest from their usual gap", "הפערים הגדולים כרגע": "Largest gaps right now", "פילוח לפי מדינה (פער חציוני)": "By country (median gap)", "חיפוש מניה (שם או טיקר)": "Search a stock (name or ticker)", "🇮🇱 ישראל: תל אביב מול ניו יורק": "🇮🇱 Israel: Tel Aviv vs New York", "🌏 אסיה ואוסטרליה": "🌏 Asia & Australia", "🇪🇺 אירופה": "🇪🇺 Europe", "🌎 אמריקה הלטינית ואפריקה": "🌎 Latin America & Africa", "🇨🇦 קנדה: אותה מניה בטורונטו, הפער כמעט תמיד קרוב ל-0": "🇨🇦 Canada: the same share in Toronto, the gap is almost always near 0", "🔸 OTC: נסחרות בארה\"ב רק מחוץ לבורסה, מסחר דליל ופערים רועשים": "🔸 OTC: traded in the US only over the counter, thin trading and noisy gaps", "הלוח עוד לא נוצר. הוא יופיע אחרי הסריקה הבאה.": "The board has not been built yet. It appears after the next scan.", " · נתונים אחרונים שנשמרו": " · last saved data", "ישראל": "Israel", "פער חריג: ייתכן יחס המרה שגוי": "Unusual gap: the conversion ratio may be wrong", " ימים": " days", " שעות": " h", " דקות": " min", " דק׳": " min", " סריקות": " scans", " סימונים": " votes", " מניות": " stocks"};
+  var TR_RE = [
+    [/לפני (\d+) דקות/g, "$1 min ago"], [/לפני (\d+) שעות/g, "$1 h ago"], [/לפני (\d+) ימים/g, "$1 days ago"],
+    [/הסריקה האחרונה לפני (\d+) דק׳/g, "Last scan $1 min ago"], [/AI לא פעיל כבר (\d+) סריקות/g, "AI down for $1 scans"],
+    [/(\d+) ממתינות לדירוג/g, "$1 awaiting rating"], [/המחיר לא התעדכן מאז ([\d.]+): כמעט אין מסחר/g, "No price update since $1: almost no trading"], [/סוננו (\d+)/g, "$1 filtered"],
+    [/(\d+) מקורות רשמיים לא זמינים \(/g, "$1 official sources unavailable ("],
+    [/(\d+) עדכונים בארכיון/g, "Live feed"], [/(\d+) מניות במעקב/g, "$1 stocks tracked"], [/הכל \((\d+)\)/g, "All ($1)"],
+    [/↑ (\d+) בפרמיה · ↓ (\d+) בדיסקאונט · מתוך (\d+)/g, "↑ $1 at a premium · ↓ $2 at a discount · of $3"],
+    [/ידיעות שסוננו · (\d+) בסך הכול, מוצגות האחרונות/g, "Filtered items · $1 in total, latest shown"],
+    [/סימונים פעילים: 👍 (\d+) · 👎 (\d+)\. סימון חדש נכנס לדוגמאות כבר בסריקה הבאה, והכללים מתעדכנים פעם ביום\./g,
+     "Active votes: 👍 $1 · 👎 $2. A new vote is used from the next scan; the rules are rewritten once a day."],
+    [/ · מתוך (\d+) סימונים/g, " · from $1 votes"], [/📋 מניות במעקב \((\d+)\)/g, "📋 Tracked stocks ($1)"]
+  ];
+  var TR_KEYS = Object.keys(TR).filter(function (k) { return k.trim().length >= 4; }).sort(function (a, b) { return b.length - a.length; });
+  var HEB = /[\u0590-\u05FF]/;
+  function tr(s) {
+    if (!EN || !s || !HEB.test(s)) return s;
+    var k = s.trim(); if (TR[k] != null) return s.replace(k, TR[k]);
+    var out = s;
+    TR_RE.forEach(function (p) { out = out.replace(p[0], p[1]); });
+    if (!HEB.test(out)) return out;
+    for (var i = 0; i < TR_KEYS.length && HEB.test(out); i++) if (out.indexOf(TR_KEYS[i]) !== -1) out = out.split(TR_KEYS[i]).join(TR[TR_KEYS[i]]);
+    return out;
+  }
+  var SKIP = ".wa-live-title,.wa-live-brief,.wa-vote-why,.bz-rule,.wa-contact-name,.bz-noi18n,script,style";
+  function trNode(root) {
+    if (!EN || !root) return;
+    if (root.nodeType === 3) { if (root.parentNode && !(root.parentNode.closest && root.parentNode.closest(SKIP))) { var v = tr(root.nodeValue); if (v !== root.nodeValue) root.nodeValue = v; } return; }
+    if (root.nodeType !== 1 || (root.closest && root.closest(SKIP))) return;
+    ["title", "placeholder", "aria-label", "data-status"].forEach(function (a) {
+      var x = root.getAttribute && root.getAttribute(a); if (x && HEB.test(x)) { var y = tr(x); if (y !== x) root.setAttribute(a, y); }
+    });
+    var w = document.createTreeWalker(root, 5, null), n, todo = [];
+    while ((n = w.nextNode())) todo.push(n);
+    todo.forEach(function (n) {
+      if (n.nodeType === 1) { if (n.matches && n.matches(SKIP)) return; ["title", "placeholder", "aria-label", "data-status"].forEach(function (a) {
+        var x = n.getAttribute(a); if (x && HEB.test(x)) { var y = tr(x); if (y !== x) n.setAttribute(a, y); } }); return; }
+      if (!HEB.test(n.nodeValue) || (n.parentNode.closest && n.parentNode.closest(SKIP))) return;
+      var v = tr(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v;
+    });
+  }
+  if (EN) {
+    document.title = tr(document.title);
+    trNode(document.body);
+    new MutationObserver(function (muts) {
+      muts.forEach(function (m) {
+        if (m.type === "characterData") trNode(m.target);
+        else if (m.type === "attributes") trNode(m.target);
+        else for (var i = 0; i < m.addedNodes.length; i++) trNode(m.addedNodes[i]);
+      });
+    }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true,
+      attributeFilter: ["title", "placeholder", "aria-label", "data-status"] });
+  }
+  var CAT_EN = { filing: "Filing", earnings: "Earnings", guidance: "Guidance", "m&a": "M&A", analyst: "Analyst rating",
+    regulatory: "Regulatory", legal: "Legal", security: "Security", product: "Product", partnership: "Partnership / contract",
+    management: "Management", capital: "Capital & buybacks", index: "Indices", sector: "Sector & macro", market_chatter: "Market chatter",
+    off_topic: "Not about the company", duplicate: "Duplicate", other: "Other", unscored: "Not rated" };
+  function catLabel(a) { return EN ? (CAT_EN[a.ai_category] || a.ai_category || "") : (a.category_he || ""); }
+  function cleanHead(h) { return String(h || "").replace(/\s+[-–|]\s+[^-–|]{2,40}$/, ""); }
+  function titleOf(a) {
+    if (EN) return a.kind === "sec" ? (a.title_en || a.headline) : cleanHead(a.headline) || a.he || "";
+    return a.he || a.headline || "";
+  }
+  function briefOf(a) { return EN ? (a.brief_en || "") : (a.brief_he || a.brief_en || ""); }
+  function ymd(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  var dayFmt = new Intl.DateTimeFormat(EN ? "en-GB" : "he-IL", { day: "numeric", month: "short", year: "numeric" });
+  function fillBrief(art, a) {
+    var box = art.querySelector(".wa-live-brief"); if (box) box.remove();
+    var keep = a.ai_keep === null || a.ai_keep === undefined || a.ai_keep === 1;
+    var text = briefOf(a), ev = a.event_date, note = "";
+    if (ev && a.published) {
+      var pd = new Date(a.published), ed = new Date(ev + "T12:00:00");
+      if (!isNaN(pd) && !isNaN(ed) && ev !== ymd(pd)) {
+        var days = Math.round((pd - ed) / 86400000);
+        note = L("📅 האירוע עצמו: ", "📅 The event itself: ") + dayFmt.format(ed) + (days >= 2 ? L(" (" + days + " ימים לפני הפרסום)", " (" + days + " days before publication)") : "");
+      }
+    }
+    if (!text && !note && !(keep && a.no_text)) return;
+    box = el("div", "wa-live-brief" + (note && (new Date(a.published) - new Date(ev)) / 86400000 >= 2 ? " is-old-event" : ""));
+    if (note) box.appendChild(el("div", "wa-live-event", note));
+    if (text) { var p = el("p", "wa-live-brief-text", text); p.dir = EN || !a.brief_he ? "ltr" : "rtl"; box.appendChild(p); }
+    else if (keep && a.no_text) box.appendChild(el("div", "wa-live-notext", L("אין גישה לטקסט הכתבה · פתחו את המקור", "No access to the article text · open the source")));
+    var anchor = art.querySelector(".wa-live-link") || art.querySelector(".wa-msg-meta");
+    art.insertBefore(box, anchor);
+  }
   var baseTitle = document.title, lastLiveDate = {}, meta = {};
-  var dateFmt = new Intl.DateTimeFormat("he-IL", { day: "numeric", month: "long", year: "numeric" });
-  var timeFmt = new Intl.DateTimeFormat("he-IL", { hour: "2-digit", minute: "2-digit" });
-  var pubFmt = new Intl.DateTimeFormat("he-IL", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  var dateFmt = new Intl.DateTimeFormat(LOC, { day: "numeric", month: "long", year: "numeric" });
+  var timeFmt = new Intl.DateTimeFormat(LOC, { hour: "2-digit", minute: "2-digit" });
+  var pubFmt = new Intl.DateTimeFormat(LOC, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
   function pubLine(a) {
     if (!a.published) return null;
     var d = new Date(a.published); if (isNaN(d)) return null;
@@ -1100,6 +1207,11 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
       document.getElementById("artifact-root").innerHTML = html;
       login.hidden = true;
       if (typeof initWaUI === "function") initWaUI();
+      if (EN) {
+        Array.prototype.forEach.call(document.querySelectorAll(".wa-thread > .wa-date-chip, .wa-thread > article.wa-msg"), function (n) { n.classList.add("bz-arch"); });
+        Array.prototype.forEach.call(document.querySelectorAll(".wa-contact-preview, .wa-contact-time"), function (n) { n.textContent = ""; });
+        trNode(document.body);
+      }
       document.documentElement.classList.add("bz-lock");
       watchChatNav();
       prevSeen = parseInt(store.get(SEEN_STORE) || "0", 10) || 0;
@@ -1179,6 +1291,7 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
       var items = [["💡", "מה המערכת למדה מהסימונים", function () { showLearned(); }]];
       if (!isInstalled()) items.push(["📲", "התקנה כאפליקציה", function () { doInstall(); }]);
       if (scanLink.getAttribute("href")) items.push(["🔄", "סריקה עכשיו (נפתח ב-GitHub)", function () { window.open(scanLink.href, "_blank", "noopener"); }]);
+      items.push(["🌐", EN ? "עברית" : "English", function () { try { localStorage.setItem("bhz_lang", EN ? "he" : "en"); } catch (x) {} location.reload(); }]);
       items.push(["🚪", "יציאה (שכחת הסיסמה במכשיר)", function () { lo.click(); }]);
       items.forEach(function (it) {
         var b2 = el("button", "bz-menu-item"); b2.type = "button";
@@ -1568,14 +1681,15 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
   }
   function showLearned() {
     var L = (meta && meta.learned) || {}, V = (meta && meta.votes) || {};
+    if (EN && !L.rules_en && meta && meta.learned_en) L.rules_en = meta.learned_en;
     var card = el("div", "wa-install-card wa-learn-card");
     card.appendChild(el("h3", null, "מה המערכת למדה מהסימונים שלכם"));
     if (!document.body.classList.contains("votes-on")) {
       card.appendChild(el("p", null, "הסימון עוד לא הופעל: חסר מפתח הסימונים (FEEDBACK_TOKEN) בהגדרות המאגר."));
-    } else if (!L.rules_he || !L.rules_he.length) {
+    } else if (!(EN ? L.rules_en : L.rules_he) || !(EN ? L.rules_en : L.rules_he).length) {
       card.appendChild(el("p", null, "עוד אין כללים. סמנו 👍 על ידיעות שאתם רוצים ו-👎 על ידיעות מיותרות (גם ברשימת המסוננות). פעם ביום, אחרי לפחות 5 סימונים, המערכת מסכמת מהם כללים ומפעילה אותם בסינון."));
     } else {
-      var ol = el("ol"); L.rules_he.forEach(function (r) { ol.appendChild(el("li", null, r)); }); card.appendChild(ol);
+      var ol = el("ol"); (EN ? L.rules_en : L.rules_he).forEach(function (r) { ol.appendChild(el("li", "bz-rule", r)); }); card.appendChild(ol);
       var when = L.at ? pubFmt.format(new Date(L.at)).replace(",", " ·") : "";
       card.appendChild(el("p", "wa-learn-foot", "נלמד לאחרונה: " + when + " · מתוך " + (L.votes_used || 0) + " סימונים"));
     }
@@ -1600,6 +1714,11 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
   function median(a) { if (!a.length) return null; var s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
   function clock(iso) { if (!iso) return ""; var d = new Date(iso); var same = d.toDateString() === new Date().toDateString();
     return (same ? "" : d.getDate() + "." + (d.getMonth() + 1) + " ") + timeFmt.format(d); }
+  var COUNTRY_EN = { "ישראל": "Israel", "טייוואן": "Taiwan", "קוריאה": "Korea", "סין": "China", "הונג קונג": "Hong Kong", "הודו": "India",
+    "אוסטרליה": "Australia", "הולנד": "Netherlands", "גרמניה": "Germany", "צרפת": "France", "שווייץ": "Switzerland", "דנמרק": "Denmark",
+    "שוודיה": "Sweden", "פינלנד": "Finland", "ספרד": "Spain", "איטליה": "Italy", "בלגיה": "Belgium", "בריטניה": "UK", "ברזיל": "Brazil",
+    "מקסיקו": "Mexico", "דרום אפריקה": "South Africa", "קנדה": "Canada" };
+  function cname(r) { return EN ? (r.country_en || COUNTRY_EN[r.country] || r.country) : r.country; }
   function addArbPill() {
     var pills = document.querySelector(".wa-pill"); if (!pills || document.querySelector(".wa-pill--arb")) return;
     var b = el("button", "wa-pill wa-pill--arb", "📊 ארביטראז'"); b.type = "button";
@@ -1631,10 +1750,10 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
   }
   function moodText(s, where) {
     var v = s.dev != null ? s.dev : s.med; if (v == null) return "";
-    var base = s.dev != null ? " לעומת הרגיל" : "";
-    if (v > 0.5) return "📈 משקיעי ארה\"ב אופטימיים יותר מהשוק ב" + where + base;
-    if (v < -0.5) return "📉 משקיעי ארה\"ב זהירים יותר מהשוק ב" + where + base;
-    return "⚖️ אין פער סנטימנט משמעותי" + base;
+    var base = s.dev != null ? L(" לעומת הרגיל", " versus normal") : "";
+    if (v > 0.5) return L("📈 משקיעי ארה\"ב אופטימיים יותר מהשוק ב" + where, "📈 US investors are more optimistic than " + where) + base;
+    if (v < -0.5) return L("📉 משקיעי ארה\"ב זהירים יותר מהשוק ב" + where, "📉 US investors are more cautious than " + where) + base;
+    return L("⚖️ אין פער סנטימנט משמעותי", "⚖️ No meaningful sentiment gap") + base;
   }
   function statCard(title, s, where) {
     var c = el("div", "arb-card");
@@ -1648,7 +1767,7 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
   }
   function arbRow(r) {
     var row = el("div", "arb-row" + (r.warn ? " is-warn" : ""));
-    var nm = el("div", "arb-name", r.he); nm.appendChild(el("span", "arb-tic", r.id)); row.appendChild(nm);
+    var nm = el("div", "arb-name", EN ? (r.en || r.id) : r.he); nm.appendChild(el("span", "arb-tic", r.id)); row.appendChild(nm);
     var g = el("div", "arb-gap");
     g.appendChild(el("b", tone(r.gap), r.warn ? "?" : pct(r.gap)));
     g.appendChild(el("small", null, r.dev != null ? "רגיל: " + pct(r.avg30) : (r.gap > 0 ? "פרמיה בארה\"ב" : (r.gap < 0 ? "דיסקאונט בארה\"ב" : ""))));
@@ -1656,7 +1775,7 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
     var px = el("div", "arb-px");
     if (r.warn && r.gap == null) px.textContent = r.warn;
     else {
-      var home = r.home_cur === "ILS" ? "ת\"א " : (r.country + " ");
+      var home = r.home_cur === "ILS" ? L("ת\"א ", "TLV ") : (cname(r) + " ");
       [home + money(r.parity_usd, "USD"), "ניו יורק " + money(r.us_price, "USD")]
         .forEach(function (t, i) { if (i) px.appendChild(document.createTextNode(" · ")); px.appendChild(el("span", null, t)); });
     }
@@ -1664,11 +1783,11 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
     var meta = el("div", "arb-meta");
     function side(label, live, iso, chg) {
       var s = el("span"); s.appendChild(el("i", "arb-dot" + (live ? "" : " is-off")));
-      s.appendChild(document.createTextNode(label + ": " + (live ? "חי" : "סגירה " + clock(iso)) + (chg != null ? " (" + pct(chg) + ")" : "")));
+      s.appendChild(document.createTextNode(label + ": " + (live ? L("חי", "live") : L("סגירה ", "close ") + clock(iso)) + (chg != null ? " (" + pct(chg) + ")" : "")));
       return s;
     }
     if (r.gap != null) {
-      meta.appendChild(side(r.home_cur === "ILS" ? "ת\"א" : r.country, r.home_live, r.home_time, r.home_chg));
+      meta.appendChild(side(r.home_cur === "ILS" ? L("ת\"א", "TLV") : cname(r), r.home_live, r.home_time, r.home_chg));
       meta.appendChild(side("ניו יורק", r.us_live, r.us_time, r.us_chg));
       meta.appendChild(el("span", null, "מחיר מקומי: " + money(r.home_price, r.home_cur) + (r.ratio !== 1 ? " · 1 ADR = " + r.ratio + " מניות" : "")));
       if (r.dev != null) meta.appendChild(el("span", null, "סטייה מהרגיל: " + pct(r.dev)));
@@ -1709,8 +1828,8 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
     var isr = all.filter(function (r) { return r.group === "il"; });
     var world = all.filter(function (r) { return r.group !== "il" && r.group !== "canada" && !r.otc; });
     var cards = el("div", "arb-cards");
-    cards.appendChild(statCard("🇮🇱 דואליות ישראליות", groupStats(isr), "ת\"א"));
-    cards.appendChild(statCard("🌍 ענקיות העולם", groupStats(world), "הבית"));
+    cards.appendChild(statCard("🇮🇱 דואליות ישראליות", groupStats(isr), L("ת\"א", "Tel Aviv")));
+    cards.appendChild(statCard("🌍 ענקיות העולם", groupStats(world), L("הבית", "the home markets")));
     wrap.appendChild(cards);
     var ok = all.filter(function (r) { return r.gap != null && !r.warn && !r.otc; });
     var hasDev = ok.filter(function (r) { return r.dev != null; }).length >= 3;
@@ -1718,11 +1837,11 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
     if (top.length) {
       var s1 = el("div", "arb-sec"); s1.appendChild(el("div", "arb-sec-t", hasDev ? "החריגים: הכי רחוקים מהפער הרגיל שלהם" : "הפערים הגדולים כרגע"));
       var ch = el("div", "arb-chips");
-      top.forEach(function (r) { var v = hasDev ? r.dev : r.gap, c = el("span", "arb-chip"); c.appendChild(document.createTextNode(r.he + " "));
+      top.forEach(function (r) { var v = hasDev ? r.dev : r.gap, c = el("span", "arb-chip"); c.appendChild(document.createTextNode((EN ? (r.en || r.id) : r.he) + " "));
         c.appendChild(el("b", tone(v), pct(v))); ch.appendChild(c); });
       s1.appendChild(ch); wrap.appendChild(s1);
     }
-    var by = {}; ok.forEach(function (r) { (by[r.country] = by[r.country] || []).push(r.gap); });
+    var by = {}; ok.forEach(function (r) { var c = cname(r); (by[c] = by[c] || []).push(r.gap); });
     var rows = Object.keys(by).map(function (k) { return [k, median(by[k]), by[k].length]; }).sort(function (a, b) { return b[1] - a[1]; });
     if (rows.length) {
       var s2 = el("div", "arb-sec"); s2.appendChild(el("div", "arb-sec-t", "פילוח לפי מדינה (פער חציוני)"));
@@ -1757,11 +1876,15 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
       if (med != null) s.appendChild(el("b", "arb-gmed " + tone(med), pct(med)));
       d.appendChild(s);
       g[2].slice().sort(function (a, b) { return (b.gap == null ? -999 : b.gap) - (a.gap == null ? -999 : a.gap); })
-        .forEach(function (r) { var n = arbRow(r); n.setAttribute("data-q", (r.he + " " + r.id).toLowerCase()); d.appendChild(n); });
+        .forEach(function (r) { var n = arbRow(r); n.setAttribute("data-q", (r.he + " " + (r.en || "") + " " + r.id).toLowerCase()); d.appendChild(n); });
       wrap.appendChild(d);
     });
     filterArb();
-    wrap.appendChild(el("div", "arb-note", "הכול בדולרים: מחיר בורסת הבית מומר לדולר לפי השער העדכני ולפי יחס ה-ADR, ומושווה למחיר בניו יורק. " +
+    if (EN) wrap.appendChild(el("div", "arb-note", "All in dollars: the home-market price is converted at the current exchange rate and the ADR ratio, and compared with the New York price. " +
+      "A positive gap = New York pays more than the home market (more positive sentiment among US investors). Asian and Indian markets do not overlap with New York, so their gap also includes what happened since they closed: " +
+      "there the key measure is the deviation from the 30-day average. Companies above about $5B. Japan, Norway, Chile and Colombia are missing because Google Finance has no prices for them. " +
+      "OTC and Canadian listings are left out of the summary cards. Data: Google Finance, delayed up to ~20 minutes."));
+    else wrap.appendChild(el("div", "arb-note", "הכול בדולרים: מחיר בורסת הבית מומר לדולר לפי השער העדכני ולפי יחס ה-ADR, ומושווה למחיר בניו יורק. " +
       "פער חיובי = בניו יורק משלמים יותר מבבורסת הבית (סנטימנט חיובי יותר אצל משקיעי ארה\"ב). במניות אסיה והודו המסחר לא חופף לניו יורק, ולכן הפער כולל גם את מה שקרה מאז הסגירה שם: " +
       "המדד החשוב בהן הוא הסטייה מהממוצע של 30 יום. חברות מעל כ-5 מיליארד דולר. יפן, נורווגיה, צ'ילה וקולומביה חסרות כי Google Finance לא מספק להן מחירים. " +
       "חברות OTC וקנדה לא נכנסות לכרטיסי הסיכום למעלה. נתונים: Google Finance, בעיכוב של עד כ-20 דקות."));
@@ -1816,11 +1939,11 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
       var row = el("div", "wa-frow");
       var top = el("div", "wa-frow-top");
       top.appendChild(el("span", "wa-frow-tic", a.ticker || ""));
-      var tag = "סונן · " + (a.category_he || a.ai_category || "") + (a.ai_score ? " · " + a.ai_score + "/5" : "");
+      var tag = "סונן · " + (catLabel(a) || a.ai_category || "") + (a.ai_score ? " · " + a.ai_score + "/5" : "");
       top.appendChild(el("span", "wa-frow-tag", tag));
       top.appendChild(el("span", "wa-frow-time", timeFmt.format(new Date(a.created_at))));
       row.appendChild(top);
-      var t = el("div", "wa-frow-title", a.headline || a.he || ""); t.dir = "auto"; row.appendChild(t);
+      var t = el("div", "wa-frow-title bz-noi18n", EN ? (cleanHead(a.headline) || a.he || "") : (a.he || a.headline || "")); t.dir = "auto"; row.appendChild(t);
       var fpl = pubLine(a); if (fpl) row.appendChild(fpl);
       row.setAttribute("data-vid", String(a.id));
       var vb = voteBar(); vb.classList.add("wa-vote--panel"); row.appendChild(vb);
@@ -1839,12 +1962,12 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
   function bumpContact(a, when, countUnread) {
     var item = document.querySelector('.wa-contact-item[data-ticker="' + a.ticker + '"]');
     if (!item) return;
-    var pv = item.querySelector(".wa-contact-preview"); if (pv) pv.textContent = a.he || a.headline;
+    var pv = item.querySelector(".wa-contact-preview"); if (pv) pv.textContent = titleOf(a);
     var tm = item.querySelector(".wa-contact-time"); if (tm) tm.textContent = timeFmt.format(when);
     item.setAttribute("data-fresh", "true");
     var cat = item.getAttribute("data-cat") || "";
     if (cat.indexOf("filings") === -1) item.setAttribute("data-cat", (cat + " filings").trim());
-    item.setAttribute("data-status", "עדכון אחרון " + timeFmt.format(when) + " · " + (a.category_he || a.source || ""));
+    item.setAttribute("data-status", "עדכון אחרון " + timeFmt.format(when) + " · " + (catLabel(a) || a.source || ""));
     if (countUnread && selectedTicker() !== a.ticker) {
       item.classList.add("has-unread");
       var badge = item.querySelector(".wa-unread-badge");
@@ -1868,12 +1991,12 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
   function shareText(a) {
     var c = document.querySelector('.wa-contact-item[data-ticker="' + a.ticker + '"]');
     var name = c ? c.getAttribute("data-name") : "";
-    var lines = ["📈 " + a.ticker + (name ? " · " + name : ""), "*" + (a.he || a.headline) + "*"];
-    if (a.why) lines.push(a.why);
-    if (a.he && a.kind !== "sec" && a.headline) lines.push(a.headline);
-    if (a.kind === "sec" && a.summary && a.summary !== a.he) lines.push(a.summary);
+    var lines = ["📈 " + a.ticker + (name ? " · " + name : ""), "*" + titleOf(a) + "*"];
+    if (briefOf(a)) lines.push(briefOf(a));
+    if (!EN && a.he && a.kind !== "sec" && a.headline) lines.push(a.headline);
+    if (a.event_date) lines.push(L("האירוע עצמו: ", "Event date: ") + dayFmt.format(new Date(a.event_date + "T12:00:00")));
     var d = a.published || a.created_at;
-    if (d) lines.push("פורסם: " + pubFmt.format(new Date(d)).replace(",", " ·"));
+    if (d) lines.push(L("פורסם: ", "Published: ") + pubFmt.format(new Date(d)).replace(",", " ·"));
     if (a.url && /^https?:\/\//i.test(a.url)) lines.push(a.url);
     return lines.join("\n");
   }
@@ -1927,21 +2050,23 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
     var name = el("span", null, a.kind === "sec" ? "דיווח SEC" : (a.official ? "🏢 הודעה רשמית של החברה" : (a.wire ? "📰 הודעה לעיתונות" : (a.source || "חדשות"))));
     if (keep) name.appendChild(el("span", "wa-live-dot"));
     sender.appendChild(name);
-    var tag = a.category_he || (a.kind === "sec" ? "SEC EDGAR" : "חדשות");
+    var tag = catLabel(a) || (a.kind === "sec" ? "SEC EDGAR" : "חדשות");
     if (a.ai_score) tag += " · " + a.ai_score + "/5";
     if (!keep) tag = "סונן · " + tag;
     sender.appendChild(el("span", "wa-msg-tag", tag));
     art.appendChild(sender);
-    art.appendChild(el("p", "wa-msg-text wa-live-title", a.he || a.headline));
+    var tt = el("p", "wa-msg-text wa-live-title", titleOf(a)); tt.dir = EN ? "ltr" : (a.he ? "rtl" : "auto"); art.appendChild(tt);
     var pl = pubLine(a); if (pl) art.appendChild(pl);
-    if (a.why) art.appendChild(el("div", "wa-msg-text wa-live-why", a.why));
-    if (a.he && a.kind !== "sec") { var en = el("div", "wa-live-en", a.headline); en.dir = "ltr"; art.appendChild(en); }
-    else if (a.summary && a.summary !== a.he && !/^פורסם:/.test(a.summary)) art.appendChild(el("div", "wa-msg-text wa-live-summary", a.summary));
+    if (!EN && a.he && a.kind !== "sec") { var en = el("div", "wa-live-en bz-noi18n", a.headline); en.dir = "ltr"; art.appendChild(en); }
+    else if (a.kind === "sec" && (EN ? a.title_en : (a.summary && a.summary !== a.he && !/^פורסם:/.test(a.summary)))) {
+      var sl = el("div", "wa-msg-text wa-live-summary bz-noi18n", EN ? a.headline : a.summary); sl.dir = "auto"; art.appendChild(sl);
+    }
     if (a.url && /^https?:\/\//i.test(a.url)) {
       var ln = el("a", "wa-live-link", "פתיחת המקור ↗"); ln.href = a.url; ln.target = "_blank"; ln.rel = "noopener noreferrer"; art.appendChild(ln);
     }
     var m = el("div", "wa-msg-meta"); m.appendChild(voteBar()); m.appendChild(shareBtn()); m.appendChild(el("span", null, timeFmt.format(when))); art.appendChild(m);
     byId[a.id] = a;
+    fillBrief(art, a);
     art.setAttribute("data-vid", String(a.id));
     if (votes[a.id] == null && a.vote) votes[a.id] = a.vote;
     paintVote(art, votes[a.id] || 0);
@@ -1965,7 +2090,18 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
       var d = JSON.parse(txt);
       meta = d.meta || {};
       applyWatchlist();
-      (d.alerts || []).forEach(function (a) { if (a.id > lastId) { addMessage(a); lastId = a.id; } });
+      (d.alerts || []).forEach(function (a) {
+        if (a.id > lastId) { addMessage(a); lastId = a.id; return; }
+        var old = byId[a.id];
+        if (old && (old.brief_en !== a.brief_en || old.no_text !== a.no_text || old.url !== a.url || old.event_date !== a.event_date)) {
+          byId[a.id] = a;
+          var node = document.querySelector('.wa-thread [data-vid="' + a.id + '"]');
+          if (node) {
+            fillBrief(node, a);
+            var lk = node.querySelector(".wa-live-link"); if (lk && a.url && /^https?:\/\//i.test(a.url)) lk.href = a.url;
+          }
+        }
+      });
       store.set(SEEN_STORE, String(lastId));
       firstLoad = false;
       document.title = newUnread > 0 ? "(" + newUnread + ") " + baseTitle : baseTitle;
