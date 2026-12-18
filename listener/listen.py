@@ -187,6 +187,7 @@ JUNK_SOURCES = ["motley fool", "fool.com", "zacks", "investorplace", "247wallst"
 
 SYSTEM_PROMPT = """You are the news filter for a professional institutional equity investor who follows 45 large-cap stocks.
 Only genuinely valuable, company-specific NEW information may reach the investor. When in doubt, reject.
+Every company in the list is publicly traded TODAY, including recent listings (for example Anthropic, which went public in 2026). Your training data may say a company is private: ignore that. News about its shares, its stock-market debut, index inclusion, debt or equity raises is about the company and must be graded normally - never mark it off-topic or chatter for that reason.
 An item whose Source is "הודעה רשמית" is the company's own press release: it is about the company by definition, so judge only how much it matters to an investor - a results release, guidance, a deal, a major contract or a CEO change scores high; marketing, sponsorships, awards, product tips, community and holiday posts score 1-2.
 An item whose Source is "הודעה לעיתונות" is a press release from a newswire (PR Newswire, Business Wire, GlobeNewswire, Newsfile): it is usually the company's own announcement, but it can also be another firm's release that only mentions the company (a partner, a customer, an ETF on its shares) - set about_company to false for those unless the news genuinely changes something for the company.
 An item whose Source is "SEC filing" is the company's own filing with the SEC; its Excerpt is the filing text. Rate it by what it actually discloses, exactly like news: results, guidance, a deal, a CEO/CFO change score high; routine notices (buyback transactions already announced, share-count or voting-rights updates, meeting notices, a prospectus supplement for an ordinary note issue, a director's routine share dealing) score 2. Its "he" must state the concrete subject with the key numbers in Hebrew - never just "the company filed a report". It is a duplicate only when a RECENT headline already reported the same facts.
@@ -199,7 +200,7 @@ Return JSON only:
 
 score:
  5 = market-moving new facts about the company: reported results or sales figures, guidance change, M&A or a major asset deal, major contract or order, government/regulatory/legal action, CEO or CFO change, big fine or lawsuit, breach or exploited flaw in its own products, major investment decision, index inclusion.
- 4 = notable new fact: rating or price-target change by a major bank, significant product launch, strategic partnership, buyback or dividend change, large layoffs, major customer won or lost.
+ 4 = notable new fact: rating or price-target change by a major bank, significant product launch, strategic partnership, buyback or dividend change, a large debt or equity raise, large layoffs, major customer won or lost, a large move in the company's own shares (about 5% or more) reported together with its concrete cause.
  3 = context only: industry news that clearly affects the company, an executive interview with some new information.
  2 = low value: share-price moves or streaks without a new cause ("shares rise 3%", "why X stock is up today", "outpaced the market"), technical analysis, quote or data pages, rankings and comparisons, valuation opinion, previews, explainers, sponsorship, sports or entertainment content, the company appearing in a list.
  1 = noise or not about this company: clickbait, "should you buy", "can X rally 50%", price predictions, promotional text, a different entity with the same name, a passing mention (e.g. a bank named only as lender to another firm, or only as the analyst rating ANOTHER company; a company only named through an employee or former executive).
@@ -1234,6 +1235,13 @@ def page_text(html_text: str) -> str:
 
 def article_text(it: dict) -> str:
     """Text to build the brief from; "" when the page cannot be read. A Google News item gets its real address."""
+    try:
+        return _article_text(it)
+    except Exception:  # noqa: BLE001 - one broken page must not cost the other items their brief
+        return ""
+
+
+def _article_text(it: dict) -> str:
     if it.get("kind") == "sec":
         return it.get("excerpt") or ""
     url = it.get("url") or ""
