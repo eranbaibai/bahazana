@@ -97,7 +97,9 @@ def _load_watchlist() -> Dict[str, Dict[str, str]]:
     spaces: rss:<feed address>, ir:<investor-relations site, its feed is found automatically>,
     page:<news page address>#<path that every release link starts with, optional>,
     wire:<Company_Name>[~<name as written in headlines>] (releases the company put out through the newswires,
-    found with Google News; only headlines that carry the company's name count)."""
+    found with Google News; only headlines that carry the company's name count),
+    yt:@handle or yt:<channel id> (the company's own YouTube channel, when the automatic lookup misses it),
+    aka:<Other_Name> (another name the company goes by in video titles, e.g. a brand)."""
     text = os.environ.get("WATCHLIST") or ""
     local = Path(__file__).resolve().parent / "watchlist.txt"
     if not text.strip() and local.exists():
@@ -113,7 +115,7 @@ def _load_watchlist() -> Dict[str, Dict[str, str]]:
         cik = parts[2] if len(parts) > 2 else ""
         sources = re.split(r"[\s;]+", parts[3]) if len(parts) > 3 else []
         out[parts[0].upper()] = {"name": parts[1], "cik": cik.zfill(10) if cik.isdigit() else "",
-                                 "sources": [x for x in sources if re.match(r"^((rss|ir|page):https?://|wire:\S+)", x)]}
+                                 "sources": [x for x in sources if re.match(r"^((rss|ir|page):https?://|wire:\S+|aka:\S+|yt:(@[\w.\-]+|UC[\w\-]{22})$)", x)]}
     return out
 
 
@@ -126,6 +128,7 @@ def env(name: str, default: str = "") -> str:
 
 PASSWORD = os.environ.get("DESK_PASSWORD", "")
 FINNHUB_API_KEY = env("FINNHUB_API_KEY")
+YOUTUBE_API_KEY = env("YOUTUBE_API_KEY")
 WEBHOOK_URL = env("ALERT_WEBHOOK_URL")
 AI_API_KEY = env("AI_API_KEY")
 AI_BASE_URL = env("AI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta/openai").rstrip("/")
@@ -191,6 +194,7 @@ Every company in the list is publicly traded TODAY, including recent listings (f
 An item whose Source is "הודעה רשמית" is the company's own press release: it is about the company by definition, so judge only how much it matters to an investor - a results release, guidance, a deal, a major contract or a CEO change scores high; marketing, sponsorships, awards, product tips, community and holiday posts score 1-2.
 An item whose Source is "הודעה לעיתונות" is a press release from a newswire (PR Newswire, Business Wire, GlobeNewswire, Newsfile): it is usually the company's own announcement, but it can also be another firm's release that only mentions the company (a partner, a customer, an ETF on its shares) - set about_company to false for those unless the news genuinely changes something for the company.
 An item whose Source is "SEC filing" is the company's own filing with the SEC; its Excerpt is the filing text. Rate it by what it actually discloses, exactly like news: results, guidance, a deal, a CEO/CFO change score high; routine notices (buyback transactions already announced, share-count or voting-rights updates, meeting notices, a prospectus supplement for an ordinary note issue, a director's routine share dealing) score 2. Its "he" must state the concrete subject with the key numbers in Hebrew - never just "the company filed a report". It is a duplicate only when a RECENT headline already reported the same facts.
+An item whose Source starts with "YouTube" is a video; its headline is the video title and its Excerpt the video description. An interview in which the company's CEO, CFO, chairman or founder states something new (guidance, numbers, a deal, a plan, a clear position on a key issue) scores 4; the company's own earnings call, investor day or major launch event scores 4-5 by what is disclosed; a talk with no new information, a general market show segment, a reaction or explainer clip, a highlight reel or an advert scores 1-2.
 A story that is old by its own wording - it reports a month, quarter or event clearly in the past relative to TODAY - is not news: score 1.
 Repeating a story he was already told is the worst outcome of all: a miss costs him one headline, a repeat costs him trust.
 
@@ -566,7 +570,7 @@ class Scan:
         return new
 
     def official(self, sources_state: Dict[str, dict]) -> dict:
-        jobs = [(t, spec) for t, m in WATCHLIST.items() for spec in m.get("sources", []) if not spec.startswith("wire:")]
+        jobs = [(t, spec) for t, m in WATCHLIST.items() for spec in m.get("sources", []) if not spec.startswith(("wire:", "yt:", "aka:"))]
         wires = [_wire_member(t, spec) for t, m in WATCHLIST.items() for spec in m.get("sources", []) if spec.startswith("wire:")]
         groups = [wires[i:i + WIRE_GROUP] for i in range(0, len(wires), WIRE_GROUP)]
         if not jobs and not groups:
@@ -1074,7 +1078,8 @@ def classify(items: List[dict], recent: Dict[str, List[str]], paused: bool = Fal
         tickers = sorted({it["ticker"] for it in chunk})
         lines = [f"[{n}] Company: {WATCHLIST[it['ticker']]['name']} ({it['ticker']}) | Published: {(it.get('published') or 'unknown')[:16]}"
                  + (f" | Headline: {it['he']} | Source: SEC filing | Excerpt: {it['excerpt']}" if it["kind"] == "sec" else
-                    f" | Headline: {it['headline']} | Source: {it['source']}") for n, it in enumerate(chunk)]
+                    f" | Headline: {it['headline']} | Source: {it['source']}"
+                    + (f" | Excerpt: {(it.get('fh_summary') or '')[:400]}" if it.get("yt") else "")) for n, it in enumerate(chunk)]
         rec = [f"{t}: " + " || ".join(recent.get(t, [])[:10]) for t in tickers if recent.get(t)]
         user = f"TODAY (UTC): {datetime.now(timezone.utc):%Y-%m-%d %H:%M}\n\nITEMS:\n" + "\n".join(lines) + "\n\nRECENT headlines already delivered:\n" + ("\n".join(rec) or "(none)")
         out = ai_call(user, system=SYSTEM_PROMPT + FEEDBACK_BLOCK)
@@ -1166,6 +1171,7 @@ BRIEF_PROMPT = """You write the short factual brief shown under a news headline 
 For each numbered item you get the headline, the date it was published and text taken from the article itself (or from the company's filing or press release).
 Write ONLY facts that appear in that text: what happened, amounts, volumes, products, places, parties and timing. No opinion, no analysis, no "this matters because", no reaction of the market, no predictions, nothing from your own knowledge. Never invent a number.
 If the text says nothing beyond the headline, return "" for en and he.
+Text that comes from a video description: use only its statements about the content; ignore links, hashtags, timestamps, channel promotion and calls to subscribe. When an executive is interviewed, say who and the main point he or she made.
 Hebrew text uses Hebrew letters only (never Arabic letters); company names and tickers stay in English.
 event_date: the day on which the reported event itself happened or was announced, as YYYY-MM-DD, when the text states it or clearly implies it (for example "on Monday" relative to the publication date); otherwise "".
 If that day differs from the publication date, the brief must say when it happened (for example "The deal was announced on 12 December.").
@@ -1244,6 +1250,8 @@ def article_text(it: dict) -> str:
 def _article_text(it: dict) -> str:
     if it.get("kind") == "sec":
         return it.get("excerpt") or ""
+    if it.get("yt"):  # a video: its description is the text (YouTube shares no transcripts)
+        return it.get("fh_summary") or ""
     url = it.get("url") or ""
     if "news.google.com" in url:
         real = gnews_resolve(url)
@@ -1348,6 +1356,7 @@ def main() -> None:
     sources_state: Dict[str, dict] = {}
     learned: dict = {}
     cik_cache: Dict[str, str] = {}
+    yt_state: dict = {}
     prev_alerts = args.prev / "alerts.enc"
     if prev_alerts.exists():
         try:
@@ -1357,6 +1366,7 @@ def main() -> None:
             sources_state = payload.get("sources", {})
             learned = payload.get("learned", {})
             cik_cache = payload.get("cik_cache", {})
+            yt_state = payload.get("youtube", {})
         except (InvalidTag, ValueError, KeyError):
             print("Previous alerts could not be decrypted (password or salt changed) - starting fresh.")
     seen: Dict[str, str] = {}
@@ -1388,6 +1398,13 @@ def main() -> None:
     except Exception as exc:  # noqa: BLE001 - official sources must never stop the scan
         official_stats = {"error": type(exc).__name__}
         print(f"official sources error: {type(exc).__name__}")
+    try:  # YouTube: news channels, the companies' own channels, executive interviews
+        import youtube
+        yt_stats = youtube.run(YOUTUBE_API_KEY, yt_state, scan, WATCHLIST, _date_problem)
+    except Exception as exc:  # noqa: BLE001 - YouTube must never stop the scan
+        yt_stats = {"error": type(exc).__name__}
+    print(f"youtube: {yt_stats.get('added', 0)} new, {yt_stats.get('units_today', 0)} units today, "
+          f"{yt_stats.get('errors', 0)} errors")
     live = {spec for m in WATCHLIST.values() for spec in m.get("sources", [])}
     sources_state = {k: v for k, v in sources_state.items() if k in live}
 
@@ -1492,7 +1509,7 @@ def main() -> None:
 
     meta = {
         "last_run": now, "repo": os.environ.get("GITHUB_REPOSITORY", ""),
-        "runs": int(prev_meta.get("runs", 0)) + 1, "source_errors": scan.errors, "skipped_by_date": scan.stale, "finnhub": scan.fh if FINNHUB_API_KEY else "no key", "official": official_stats,
+        "runs": int(prev_meta.get("runs", 0)) + 1, "source_errors": scan.errors, "skipped_by_date": scan.stale, "finnhub": scan.fh if FINNHUB_API_KEY else "no key", "official": official_stats, "youtube": yt_stats,
         "votes": vote_stats,
         "watchlist": [{"t": t, "n": m["name"], "added": bool(m.get("added")), "sec": bool(m.get("cik"))} for t, m in WATCHLIST.items()], "learned": {"rules_he": learned.get("rules_he") or [], "at": learned.get("at"),
                                          "votes_used": learned.get("votes_used", 0)},
@@ -1517,7 +1534,7 @@ def main() -> None:
         shutil.rmtree(args.out)
     shutil.copytree(args.site, args.out)
     (args.out / "alerts.enc").write_text(json.dumps(encrypt(key, json.dumps({"meta": meta, "alerts": alerts, "pending": unrated, "sources": sources_state, "learned": learned,
-                    "cik_cache": cik_cache}, ensure_ascii=False))))
+                    "cik_cache": cik_cache, "youtube": yt_state}, ensure_ascii=False))))
     (args.out / "state.json").write_text(json.dumps({"seen": seen}))
     try:  # the arbitrage board must never stop the news scan
         import arbitrage
