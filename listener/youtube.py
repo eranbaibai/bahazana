@@ -29,10 +29,30 @@ RESOLVE_PER_SCAN = 6        # channel lookups per scan (first days only)
 INTERVIEWS_PER_SCAN = 3
 RETRY_RESOLVE_DAYS = 7
 MIN_SUBS = 10000
+MAX_SUBS = 20_000_000       # a channel this big is a consumer entertainment channel, not company news
+INTERVIEW_MIN_SUBS = 250_000  # interviews count only on established channels, not clip farms
+INTERVIEW_MIN_SECONDS = 180   # no Shorts
+OFFICIAL_TAIL = {"", "inc", "corp", "corporation", "co", "company", "group", "plc", "official", "news", "ir",
+                 "investorrelations", "investors", "global", "worldwide", "usa", "us"}
 SUFFIX = re.compile(r"\b(inc|corp|corporation|co|company|group|holdings?|plc|ltd|limited|sa|se|nv|ag|n\.v|s\.a)\b\.?", re.I)
 GENERIC_TAIL = {"platforms", "networks", "enterprise", "energy", "chase", "solutions"}
-EXEC_WORDS = re.compile(r"\b(ceo|cfo|coo|cto|chief|president|chair(man|woman)?|founder|executive|interview|"
+EXEC_WORDS = re.compile(r"\b(ceo|cfo|chief executive|chief financial|chair(man|woman)?|founder|"
                         r"earnings call|investor day|keynote|fireside)\b", re.I)
+JUNK_TITLE = re.compile(r"#shorts?\b|interview (question|prep|preparation|puzzle)|\bccn[ap]\b|tutorial|explained", re.I)
+
+
+def official_name(title: str, names: List[str]) -> bool:
+    """The channel's name is the company's name, plus at most a word like Inc, Official or News."""
+    t = _squash(title)
+    return any(t.startswith(_squash(n)) and t[len(_squash(n)):] in OFFICIAL_TAIL for n in names if _squash(n))
+
+
+def _seconds(iso: str) -> int:
+    m = re.match(r"P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?", iso or "")
+    if not m:
+        return 0
+    d, h, mi, se = (int(x or 0) for x in m.groups())
+    return ((d * 24 + h) * 60 + mi) * 60 + se
 
 
 def _pt_day() -> str:
@@ -177,6 +197,7 @@ class YouTube:
                 ref = spec[3:]
                 return self._channel(**({"forHandle": ref} if ref.startswith("@") else {"id": ref}))
         name = core_name(meta.get("name", ""))
+        names = names_for("", meta)
         d = self._call("search", {"part": "snippet", "type": "channel", "q": name, "maxResults": 5}, search=True)
         ids = [i["snippet"]["channelId"] for i in (d or {}).get("items") or [] if i.get("snippet", {}).get("channelId")]
         if not ids:
@@ -185,8 +206,7 @@ class YouTube:
         best = None
         for c in (info or {}).get("items") or []:
             title, subs = c["snippet"]["title"], int(c.get("statistics", {}).get("subscriberCount") or 0)
-            a, b = _squash(title), _squash(name)
-            if subs >= MIN_SUBS and b and (b in a or a in b) and (not best or subs > best["subs"]):
+            if MIN_SUBS <= subs <= MAX_SUBS and official_name(title, names) and (not best or subs > best["subs"]):
                 best = {"id": c["id"], "title": title, "uploads": self._uploads(c["id"]), "subs": subs}
         return best
 
@@ -195,6 +215,11 @@ class YouTube:
         resolved = 0
         for t, meta in self.wl.items():
             c = self.st["company"].get(t) or {}
+            manual = any(x.startswith("yt:") for x in meta.get("sources", []))
+            if c.get("id") and not manual and not (official_name(c.get("title", ""), names_for(t, meta))
+                                                   and MIN_SUBS <= c.get("subs", 0) <= MAX_SUBS):
+                c = {"tried": c.get("tried") or now.isoformat()}  # an earlier guess that fails today's rule
+                self.st["company"][t] = c
             if not c.get("id"):
                 tried = c.get("tried")
                 if tried and now - datetime.fromisoformat(tried) < timedelta(days=RETRY_RESOLVE_DAYS):
@@ -233,7 +258,7 @@ class YouTube:
             meta = self.wl[t]
             name = core_name(meta.get("name", ""))
             d = self._call("search", {"part": "snippet", "type": "video", "order": "date", "maxResults": 10,
-                                      "relevanceLanguage": "en", "q": f'"{name}" CEO OR CFO OR interview OR "earnings call"',
+                                      "relevanceLanguage": "en", "q": f'"{name}" CEO OR CFO OR "earnings call" OR "investor day"',
                                       "publishedAfter": (now - timedelta(hours=26)).strftime("%Y-%m-%dT%H:%M:%SZ")},
                            search=True)
             done += 1
@@ -241,11 +266,23 @@ class YouTube:
                 continue
             self.st["interview"][t] = now.isoformat()
             ns = names_for(t, meta)
+            cands = []
             for i in d.get("items") or []:
                 sn, vid = i.get("snippet") or {}, (i.get("id") or {}).get("videoId")
                 title = re.sub(r"&#39;|&quot;|&amp;", lambda m: {"&#39;": "'", "&quot;": '"', "&amp;": "&"}[m.group(0)],
                                sn.get("title", ""))
-                if not vid or not title_names(title, ns) or not EXEC_WORDS.search(f"{title} {sn.get('description', '')}"):
+                if vid and title_names(title, ns) and EXEC_WORDS.search(title) and not JUNK_TITLE.search(title):
+                    cands.append((vid, title, sn))
+            if not cands:
+                continue
+            vids = self._call("videos", {"part": "contentDetails", "id": ",".join(c[0] for c in cands)}) or {}
+            long_enough = {v["id"] for v in vids.get("items") or []
+                           if _seconds((v.get("contentDetails") or {}).get("duration")) >= INTERVIEW_MIN_SECONDS}
+            chans = self._call("channels", {"part": "statistics", "id": ",".join({c[2].get("channelId", "") for c in cands})}) or {}
+            big = {c["id"] for c in chans.get("items") or []
+                   if int((c.get("statistics") or {}).get("subscriberCount") or 0) >= INTERVIEW_MIN_SUBS}
+            for vid, title, sn in cands:
+                if vid not in long_enough or sn.get("channelId") not in big:
                     continue
                 self.stats["interviews"] += 1
                 self._add(t, {"id": vid, "title": title, "desc": sn.get("description", ""),
