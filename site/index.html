@@ -743,7 +743,7 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
 .ret-name { flex:1; min-width:0; font-size:18px; font-weight:800; color:#111b21; }
 .ret-name small { display:block; font-size:12px; font-weight:400; color:#667781; }
 .ret-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; margin:0 -6px; }
-.ret-tbl { border-collapse:separate; border-spacing:2px; width:100%; min-width:680px; font-size:13px; font-variant-numeric:tabular-nums; }
+.ret-tbl { border-collapse:separate; border-spacing:2px; width:100%; min-width:800px; font-size:13px; font-variant-numeric:tabular-nums; }
 .ret-tbl th { font-weight:600; color:#54656f; font-size:12px; padding:4px 2px; text-align:center; }
 .ret-tbl tbody th, .ret-tbl tfoot th, .ret-tbl thead th:first-child { position:sticky; inset-inline-start:0; background:#fff; z-index:1; padding-inline:6px; white-space:nowrap; }
 .ret-tbl td { text-align:center; padding:7px 3px; border-radius:5px; color:#111b21; direction:ltr; white-space:nowrap; }
@@ -755,7 +755,7 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
 .ret-part { outline:2px dashed #54656f; outline-offset:-2px; }
 .ret-more { display:block; margin:10px auto 0; }
 .ret-steps { margin:8px 0 12px; padding-inline-start:20px; font-size:14px; line-height:1.7; color:#3b4a54; }
-@media (max-width:520px) { .ret-tbl { min-width:620px; font-size:12px; } }
+@media (max-width:520px) { .ret-tbl { min-width:740px; font-size:12px; } }
 .wa-filter-pills { flex-wrap:wrap; row-gap:6px; }
 @media (max-width:380px) { .wa-filter-pills { gap:5px; padding-inline:8px; } .wa-pill { padding-inline:9px !important; font-size:12px !important; } }
 .arb { position:fixed; inset:0; z-index:80; background:#f0f2f5; overflow-y:auto; overscroll-behavior:contain; direction:rtl; text-align:right;
@@ -2049,7 +2049,7 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     });
     return out;
   }
-  function retTxt(v) { return (v > 0.0499 ? "+" : "") + (Math.abs(v) < 0.05 ? "0.0" : v.toFixed(Math.abs(v) >= 100 ? 0 : 1)); }
+  function retTxt(v) { return (v > 0.0499 ? "+" : "") + (Math.abs(v) < 0.05 ? "0.0" : v.toFixed(Math.abs(v) >= 100 ? 0 : 1)) + "%"; }
   function retCell(v, big) {
     if (v == null || !isFinite(v)) return el("td", null, "");
     var a = Math.abs(v), k = big ? 3 : 1, n = a < 3 * k ? 1 : (a < 8 * k ? 2 : 3);
@@ -2141,7 +2141,7 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
       var s = el("div", "arb-sec"), tp = el("div", "ret-top"), nm = el("div", "ret-name"), t = retNow;
       var w = (liveList() || []).filter(function (x) { return x.t === t; })[0];
       nm.appendChild(document.createTextNode(t + (w && w.n ? " · " + w.n : "")));
-      nm.appendChild(el("small", null, [d.ex, L("באחוזים", "in percent"), L("עודכן ", "updated ") + clock(new Date(d.at).toISOString())].filter(Boolean).join(" · ")));
+      nm.appendChild(el("small", null, [d.ex, L("שינוי באחוזים", "percent change"), L("עודכן ", "updated ") + clock(new Date(d.at).toISOString())].filter(Boolean).join(" · ")));
       tp.appendChild(nm);
       var on = saved.indexOf(t) >= 0, sb = el("button", "ret-btn" + (on ? " ret-btn--ghost" : ""), on ? L("★ שמורה", "★ Saved") : L("☆ שמירה", "☆ Save")); sb.type = "button";
       sb.setAttribute("aria-pressed", String(on)); sb.addEventListener("click", function () { saveRet(t, !on); }); tp.appendChild(sb); s.appendChild(tp);
