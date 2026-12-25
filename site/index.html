@@ -721,6 +721,41 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
   border-radius:12px; display:inline-flex; align-items:center; gap:3px; }
 .wa-share-btn:hover { background:#f0f2f5; }
 .wa-pill--arb { background:#e7f3ff !important; color:#0b5394 !important; }
+.wa-pill--ret { background:#eaf7ee !important; color:#0a6b2d !important; }
+.ret-form { display:flex; gap:8px; }
+.ret-in { flex:1; min-width:0; box-sizing:border-box; border:1px solid #d1d7db; border-radius:12px; padding:10px 12px; font-size:16px; font-family:inherit; background:#fff; color:#111b21; }
+.ret-in--tic { text-transform:uppercase; }
+.ret-in::placeholder { text-transform:none; }
+html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
+.ret-btn { border:0; border-radius:12px; padding:10px 16px; font-size:15px; font-weight:700; font-family:inherit; background:#008069; color:#fff; cursor:pointer; white-space:nowrap; }
+.ret-btn:disabled { opacity:.55; cursor:default; }
+.ret-btn--ghost { background:#e9edef; color:#3b4a54; }
+.ret-saved { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; align-items:center; }
+.ret-saved-t { font-size:12.5px; color:#667781; margin-inline-end:2px; }
+.ret-chip { display:inline-flex; align-items:center; border-radius:14px; background:#fff; border:1px solid #d1d7db; overflow:hidden; }
+.ret-chip.is-on { background:#d9f5e3; border-color:#25a244; }
+.ret-chip button { border:0; background:transparent; font-family:inherit; cursor:pointer; color:#111b21; min-height:34px; }
+.ret-chip-t { font-weight:700; font-size:13.5px; padding:4px 0; padding-inline:10px 4px; }
+.ret-chip-x { font-size:15px; padding:4px 0; padding-inline:6px 10px; color:#667781 !important; }
+.ret-msg { font-size:13.5px; line-height:1.5; margin-top:8px; color:#54656f; }
+.ret-msg.is-err { color:#b3261e; font-weight:600; }
+.ret-top { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+.ret-name { flex:1; min-width:0; font-size:18px; font-weight:800; color:#111b21; }
+.ret-name small { display:block; font-size:12px; font-weight:400; color:#667781; }
+.ret-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; margin:0 -6px; }
+.ret-tbl { border-collapse:separate; border-spacing:2px; width:100%; min-width:680px; font-size:13px; font-variant-numeric:tabular-nums; }
+.ret-tbl th { font-weight:600; color:#54656f; font-size:12px; padding:4px 2px; text-align:center; }
+.ret-tbl tbody th, .ret-tbl tfoot th, .ret-tbl thead th:first-child { position:sticky; inset-inline-start:0; background:#fff; z-index:1; padding-inline:6px; white-space:nowrap; }
+.ret-tbl td { text-align:center; padding:7px 3px; border-radius:5px; color:#111b21; direction:ltr; white-space:nowrap; }
+.ret-tbl .ret-year { font-weight:800; border-inline-start:3px solid #fff; }
+.ret-tbl tfoot th, .ret-tbl tfoot td { border-top:2px solid #d1d7db; border-radius:0; }
+.ret-g1 { background:#d6f2de; } .ret-g2 { background:#a5e0b6; } .ret-g3 { background:#6cc987; }
+.ret-r1 { background:#fbdcd9; } .ret-r2 { background:#f5b3ad; } .ret-r3 { background:#ec8a82; }
+.ret-z { background:#eceff1; }
+.ret-part { outline:2px dashed #54656f; outline-offset:-2px; }
+.ret-more { display:block; margin:10px auto 0; }
+.ret-steps { margin:8px 0 12px; padding-inline-start:20px; font-size:14px; line-height:1.7; color:#3b4a54; }
+@media (max-width:520px) { .ret-tbl { min-width:620px; font-size:12px; } }
 .wa-filter-pills { flex-wrap:wrap; row-gap:6px; }
 @media (max-width:380px) { .wa-filter-pills { gap:5px; padding-inline:8px; } .wa-pill { padding-inline:9px !important; font-size:12px !important; } }
 .arb { position:fixed; inset:0; z-index:80; background:#f0f2f5; overflow-y:auto; overscroll-behavior:contain; direction:rtl; text-align:right;
@@ -1217,6 +1252,7 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
       prevSeen = parseInt(store.get(SEEN_STORE) || "0", 10) || 0;
       setupToolbar();
       addArbPill();
+      addRetPill();
       poll();
       startVotes();
     });
@@ -1890,6 +1926,241 @@ html.bz-lock .wa-shell { position:fixed !important; inset:0; }
       "חברות OTC וקנדה לא נכנסות לכרטיסי הסיכום למעלה. נתונים: Google Finance, בעיכוב של עד כ-20 דקות."));
     arbEl.scrollTop = keepScroll;
     if (hadFocus) { var qi = arbEl.querySelector(".arb-search"); if (qi) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); } }
+  }
+
+  /* ---------------- monthly returns board (prices straight from Twelve Data, no listener involved) ---------------- */
+  // The free Twelve Data key and the saved tickers sit in the RETURNS_TAB repository variable (not public), so every
+  // device gets them. Prices are cached on the device: a saved ticker opens at once and refreshes at most twice a day.
+  var RET_VAR = "RETURNS_TAB", RET_KEY = "bahazana.ret.key", RET_LIST = "bahazana.ret.saved", RET_OPS = "bahazana.ret.pending", RET_DATA = "bahazana.ret.data.";
+  var RET_FRESH_MS = 12 * 3600000, RET_ROWS = 10;
+  var RET_TICKER = /^[A-Z0-9][A-Z0-9.\-]{0,11}$/;
+  var retEl = null, retNav = null, retNow = null, retAll = false, retMsg = null, retBusy = false, retReq = 0, retEditKey = false, retMem = {};
+  function retRead(k, d) { try { return JSON.parse(store.get(k)) || d; } catch (e) { return d; } }
+  function retWrite(k, v) { store.set(k, JSON.stringify(v)); }
+  function retSaved() { var a = retRead(RET_LIST, []); return Array.isArray(a) ? a.filter(function (t) { return RET_TICKER.test(t); }) : []; }
+  function addRetPill() {
+    var pills = document.querySelector(".wa-pill"); if (!pills || document.querySelector(".wa-pill--ret")) return;
+    var b = el("button", "wa-pill wa-pill--ret", L("📅 תשואות", "📅 Returns")); b.type = "button";
+    b.addEventListener("click", openRet);
+    pills.parentNode.appendChild(b);
+  }
+  function openRet() {
+    if (!retEl) { retEl = el("div", "arb ret bz-noi18n"); document.body.appendChild(retEl); }
+    retEl.hidden = false;
+    if (!retNav) retNav = navOpen(function () { retNav = null; retEl.hidden = true; });
+    var saved = retSaved();
+    if (!retNow && saved.length) showRet(saved[0]); else renderRet();
+    syncRet();
+  }
+  function closeRet() { retEl.hidden = true; if (retNav) { var d = retNav; retNav = null; d(); } }
+
+  /* saved list and key: changes are queued on the device and merged into the shared variable */
+  function applyRetOps(list, ops) {
+    list = list.filter(function (t) { return ops[t] !== 0; });
+    Object.keys(ops).forEach(function (t) { if (ops[t] === 1 && list.indexOf(t) < 0) list.push(t); });
+    return list;
+  }
+  function syncRet() {
+    if (!fbAuth) return Promise.resolve();
+    var ops = retRead(RET_OPS, {}), sentKey = ops.key;
+    return readVar(RET_VAR).then(function (r) {
+      var d = r.data || {}, list = applyRetOps(Array.isArray(d.saved) ? d.saved : [], ops.t || {});
+      var k = sentKey || d.key || "", dirty = !!sentKey || Object.keys(ops.t || {}).length > 0;
+      var done = dirty ? writeVar(RET_VAR, r.exists, { key: k, saved: list }) : Promise.resolve();
+      return done.then(function () {
+        var now = retRead(RET_OPS, {}), left = {};  // keep whatever was changed while this was on its way
+        Object.keys(now.t || {}).forEach(function (t) { if ((ops.t || {})[t] !== now.t[t]) left[t] = now.t[t]; });
+        retWrite(RET_OPS, { t: left, key: now.key !== sentKey ? now.key : undefined });
+        var hadKey = !!store.get(RET_KEY), before = JSON.stringify(retSaved());
+        list = applyRetOps(list, left);
+        if (k && !(now.key && now.key !== sentKey)) store.set(RET_KEY, k);
+        retWrite(RET_LIST, list);
+        if (!retEl || retEl.hidden) return;
+        if (!hadKey && k && !retNow && list.length) showRet(list[0]);
+        else if ((!hadKey && k) || before !== JSON.stringify(list)) renderRet();
+      });
+    }).catch(function () {});  // offline or no permission: the device copy still works, and the queue is sent next time
+  }
+  function saveRet(t, on) {
+    var list = retSaved().filter(function (x) { return x !== t; }); if (on) list.push(t);
+    retWrite(RET_LIST, list);
+    if (on && retMem[t]) retWrite(RET_DATA + t, retMem[t]); else if (!on) store.del(RET_DATA + t);
+    var ops = retRead(RET_OPS, {}); ops.t = ops.t || {}; ops.t[t] = on ? 1 : 0; retWrite(RET_OPS, ops);
+    renderRet(); syncRet();
+  }
+
+  /* prices */
+  function retError(j, status, t) {
+    var code = (j && j.code) || status;
+    if (code === 401) return { key: true, text: L("מפתח הנתונים לא תקין. הדביקו אותו שוב.", "The data key is not valid. Paste it again.") };
+    if (code === 429) return { text: L("הגעתם למגבלת השליפות (8 בדקה, 800 ביום). נסו שוב בעוד דקה.", "Request limit reached (8 a minute, 800 a day). Try again in a minute.") };
+    if (code === 403) return { text: L(t + " לא כלולה בתוכנית החינמית של ספק הנתונים.", t + " is not included in the data provider's free plan.") };
+    if (code === 400 || code === 404) return { text: L("לא נמצאו נתונים עבור " + t + ". בדקו את הטיקר (מניות וקרנות סל בארה\"ב).", "No data for " + t + ". Check the ticker (US stocks and ETFs).") };
+    return { text: L("ספק הנתונים לא זמין כרגע. נסו שוב מאוחר יותר.", "The data provider is not available right now. Try again later.") };
+  }
+  function fetchRet(t) {
+    var u = "https://api.twelvedata.com/time_series?interval=1month&outputsize=5000&order=asc&adjust=splits&country=" + encodeURIComponent("United States") +
+      "&symbol=" + encodeURIComponent(t) + "&apikey=" + encodeURIComponent(store.get(RET_KEY) || "");
+    return fetch(u, { cache: "no-store", referrerPolicy: "no-referrer" }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (j) {
+        if (!r.ok || !j || j.status === "error" || !Array.isArray(j.values)) throw retError(j, r.ok && j ? 0 : r.status, t);
+        var c = j.values.map(function (v) { return [String(v.datetime).slice(0, 7), parseFloat(v.close)]; })
+          .filter(function (v) { return /^\d{4}-\d{2}$/.test(v[0]) && v[1] > 0; }).sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+        if (c.length < 2) throw { text: L("ל-" + t + " אין עדיין שני חודשי מסחר, ולכן אין תשואה להציג.", t + " does not have two months of trading yet, so there is no return to show.") };
+        return { at: Date.now(), ex: (j.meta && j.meta.exchange) || "", c: c };
+      });
+    }, function () { throw { text: L("אין חיבור לספק הנתונים. בדקו את הרשת ונסו שוב.", "Could not reach the data provider. Check the connection and try again.") }; });
+  }
+  function showRet(t, force) {
+    var id = ++retReq, have = retMem[t] || retRead(RET_DATA + t, null);
+    if (have && Array.isArray(have.c)) retMem[t] = have; else have = null;
+    if (have || t !== retNow) retAll = false;
+    if (have) retNow = t;
+    retMsg = null; retBusy = false;
+    if (!store.get(RET_KEY)) { retNow = t; renderRet(); return; }
+    if (have && !force && Date.now() - have.at < RET_FRESH_MS) { renderRet(); return; }
+    retBusy = true; renderRet();
+    fetchRet(t).then(function (d) {
+      retMem[t] = d;
+      if (retSaved().indexOf(t) >= 0) retWrite(RET_DATA + t, d);
+      if (id !== retReq) return;
+      retNow = t; retBusy = false; renderRet();
+    }).catch(function (e) {
+      if (id !== retReq) return;
+      retBusy = false; if (e && e.key) retEditKey = true;
+      retMsg = (e && e.text) || L("משהו השתבש. נסו שוב.", "Something went wrong. Try again.");
+      renderRet();
+    });
+  }
+
+  /* closes -> { year: { m: [12 returns], y: whole year } } in percent */
+  function retMatrix(c) {
+    var by = {}, out = {}; c.forEach(function (v) { by[v[0]] = v[1]; });
+    var first = c[0], last = c[c.length - 1];
+    c.forEach(function (v) {
+      var y = +v[0].slice(0, 4), m = +v[0].slice(5), p = by[m === 1 ? (y - 1) + "-12" : y + "-" + ("0" + (m - 1)).slice(-2)];
+      var row = out[y] = out[y] || { m: [], y: null };
+      if (p) row.m[m - 1] = (v[1] / p - 1) * 100;
+    });
+    Object.keys(out).forEach(function (y) {
+      var start = by[(y - 1) + "-12"] || (+first[0].slice(0, 4) === +y ? first[1] : null);
+      var end = by[y + "-12"] || (+last[0].slice(0, 4) === +y ? last[1] : null);
+      if (start && end && first[0] !== y + "-12") out[y].y = (end / start - 1) * 100;
+    });
+    return out;
+  }
+  function retTxt(v) { return (v > 0.0499 ? "+" : "") + (Math.abs(v) < 0.05 ? "0.0" : v.toFixed(Math.abs(v) >= 100 ? 0 : 1)); }
+  function retCell(v, big) {
+    if (v == null || !isFinite(v)) return el("td", null, "");
+    var a = Math.abs(v), k = big ? 3 : 1, n = a < 3 * k ? 1 : (a < 8 * k ? 2 : 3);
+    return el("td", a < 0.05 ? "ret-z" : (v > 0 ? "ret-g" : "ret-r") + n, retTxt(v));
+  }
+  function retTable(d) {
+    var mx = retMatrix(d.c), years = Object.keys(mx).map(Number).sort(function (a, b) { return b - a; });
+    years = years.filter(function (y) { return mx[y].y != null || mx[y].m.some(function (v) { return v != null; }); });
+    var shown = retAll ? years : years.slice(0, RET_ROWS), last = d.c[d.c.length - 1][0], now = new Date();
+    var open = last === now.getFullYear() + "-" + ("0" + (now.getMonth() + 1)).slice(-2);
+    var mf = new Intl.DateTimeFormat(EN ? "en-US" : "he-IL", { month: "short" });
+    var tb = el("table", "ret-tbl"), h = el("tr"), i;
+    h.appendChild(el("th", null, L("שנה", "Year")));
+    for (i = 0; i < 12; i++) h.appendChild(el("th", null, mf.format(new Date(2024, i, 15))));
+    h.appendChild(el("th", null, L("שנתי", "Year")));
+    var th = el("thead"); th.appendChild(h); tb.appendChild(th);
+    var body = el("tbody"), sum = [], cnt = [];
+    shown.forEach(function (y) {
+      var r = el("tr"), hd = el("th", null, String(y)); hd.scope = "row"; r.appendChild(hd);
+      for (var m = 0; m < 12; m++) {
+        var v = mx[y].m[m], cell = retCell(v), part = open && y === now.getFullYear() && m === now.getMonth();
+        if (part && v != null) { cell.classList.add("ret-part"); cell.title = L("החודש עוד לא הסתיים", "Month in progress"); }
+        else if (v != null) { sum[m] = (sum[m] || 0) + v; cnt[m] = (cnt[m] || 0) + 1; }
+        r.appendChild(cell);
+      }
+      var yc = retCell(mx[y].y, true); yc.classList.add("ret-year"); r.appendChild(yc);
+      body.appendChild(r);
+    });
+    tb.appendChild(body);
+    var ft = el("tfoot"), fr = el("tr"); fr.appendChild(el("th", null, L("ממוצע", "Average")));
+    for (i = 0; i < 12; i++) fr.appendChild(retCell(cnt[i] ? sum[i] / cnt[i] : null));
+    fr.appendChild(el("td")); ft.appendChild(fr); tb.appendChild(ft);
+    return { node: tb, years: years.length, open: open };
+  }
+  function retKeyBox() {
+    var s = el("div", "arb-sec"); s.appendChild(el("div", "arb-sec-t", L("הגדרה חד-פעמית: מפתח נתונים חינמי", "One-time setup: a free data key")));
+    var ol = el("ol", "ret-steps"), li = el("li"), a = el("a", null, L("הירשמו בחינם ב-Twelve Data", "Sign up for free at Twelve Data"));
+    a.href = "https://twelvedata.com/register"; a.target = "_blank"; a.rel = "noopener noreferrer"; li.appendChild(a); ol.appendChild(li);
+    ol.appendChild(el("li", null, L("העתיקו את ה-API key מהחשבון", "Copy the API key from your account")));
+    ol.appendChild(el("li", null, L("הדביקו אותו כאן", "Paste it here"))); s.appendChild(ol);
+    var f = el("form", "ret-form"), q = el("input", "ret-in"), b = el("button", "ret-btn", L("שמירה", "Save"));
+    q.dir = "ltr"; q.placeholder = "API key"; q.setAttribute("aria-label", "API key"); q.autocomplete = "off"; q.spellcheck = false; b.type = "submit";
+    f.appendChild(q); f.appendChild(b);
+    f.addEventListener("submit", function (e) {
+      e.preventDefault(); var v = q.value.trim(); if (!/^[A-Za-z0-9]{16,64}$/.test(v)) { retMsg = L("זה לא נראה כמו מפתח. הוא בנוי מאותיות באנגלית וספרות בלבד.", "This does not look like a key. It has only letters and digits."); renderRet(); return; }
+      store.set(RET_KEY, v); var ops = retRead(RET_OPS, {}); ops.key = v; retWrite(RET_OPS, ops); retEditKey = false; retMsg = null;
+      if (retNow) showRet(retNow, true); else renderRet();
+      syncRet();
+    });
+    s.appendChild(f); return s;
+  }
+  function renderRet() {
+    if (!retEl) return;
+    var top = retEl.scrollTop, old = retEl.querySelector(".ret-in--tic"), typed = old ? old.value : "", focus = old && document.activeElement === old;
+    retEl.innerHTML = "";
+    var head = el("div", "arb-head"), back = el("button", "arb-back", L("→ חזרה", "← Back")); back.type = "button";
+    back.addEventListener("click", closeRet); head.appendChild(back);
+    var tt = el("div"); tt.appendChild(el("div", "arb-h1", L("תשואות חודשיות", "Monthly returns")));
+    tt.appendChild(el("div", "arb-sub", L("מניות וקרנות סל בארה\"ב", "US stocks and ETFs"))); head.appendChild(tt); retEl.appendChild(head);
+    var wrap = el("div", "arb-wrap"); retEl.appendChild(wrap);
+    var hasKey = !!store.get(RET_KEY), saved = retSaved();
+    if (!hasKey || retEditKey) wrap.appendChild(retKeyBox());
+    if (hasKey) {
+      var f = el("form", "ret-form"), q = el("input", "ret-in ret-in--tic"), go = el("button", "ret-btn", L("הצגה", "Show"));
+      if (retEditKey) f.style.marginTop = "10px";
+      q.dir = "ltr"; q.placeholder = L("טיקר, למשל NVDA", "Ticker, e.g. NVDA"); q.setAttribute("aria-label", L("טיקר", "Ticker")); q.maxLength = 12; q.autocomplete = "off"; q.spellcheck = false;
+      q.setAttribute("autocapitalize", "characters"); q.enterKeyHint = "search"; q.value = typed; go.type = "submit"; go.disabled = retBusy;
+      f.appendChild(q); f.appendChild(go); wrap.appendChild(f);
+      f.addEventListener("submit", function (e) {
+        e.preventDefault(); var t = q.value.trim().toUpperCase().replace(/^\$/, "");
+        if (!RET_TICKER.test(t)) { retMsg = L("טיקר לא תקין. אותיות באנגלית, למשל NVDA או BRK.B.", "Not a valid ticker. Use letters, e.g. NVDA or BRK.B."); renderRet(); return; }
+        q.value = ""; q.blur(); showRet(t);
+      });
+    }
+    if (saved.length) {
+      var sv = el("div", "ret-saved"); sv.appendChild(el("span", "ret-saved-t", L("שמורות:", "Saved:")));
+      saved.forEach(function (t) {
+        var c = el("span", "ret-chip" + (t === retNow ? " is-on" : "")), o = el("button", "ret-chip-t", t), x = el("button", "ret-chip-x", "×");
+        o.type = x.type = "button"; x.setAttribute("aria-label", L("הסרת " + t + " מהשמורות", "Remove " + t + " from saved"));
+        o.addEventListener("click", function () { showRet(t); }); x.addEventListener("click", function () { saveRet(t, false); });
+        c.appendChild(o); c.appendChild(x); sv.appendChild(c);
+      });
+      wrap.appendChild(sv);
+    }
+    if (retMsg) { var ms = el("div", "ret-msg is-err", retMsg); ms.setAttribute("role", "alert"); wrap.appendChild(ms); }
+    else if (retBusy) wrap.appendChild(el("div", "ret-msg", L("טוען נתונים...", "Loading...")));
+    var d = retNow && retMem[retNow];
+    if (d) {
+      var s = el("div", "arb-sec"), tp = el("div", "ret-top"), nm = el("div", "ret-name"), t = retNow;
+      var w = (liveList() || []).filter(function (x) { return x.t === t; })[0];
+      nm.appendChild(document.createTextNode(t + (w && w.n ? " · " + w.n : "")));
+      nm.appendChild(el("small", null, [d.ex, L("באחוזים", "in percent"), L("עודכן ", "updated ") + clock(new Date(d.at).toISOString())].filter(Boolean).join(" · ")));
+      tp.appendChild(nm);
+      var on = saved.indexOf(t) >= 0, sb = el("button", "ret-btn" + (on ? " ret-btn--ghost" : ""), on ? L("★ שמורה", "★ Saved") : L("☆ שמירה", "☆ Save")); sb.type = "button";
+      sb.setAttribute("aria-pressed", String(on)); sb.addEventListener("click", function () { saveRet(t, !on); }); tp.appendChild(sb); s.appendChild(tp);
+      var tbl = retTable(d), sc = el("div", "ret-scroll"); sc.appendChild(tbl.node); s.appendChild(sc);
+      if (tbl.years > RET_ROWS) {
+        var mr = el("button", "ret-btn ret-btn--ghost ret-more", retAll ? L("10 השנים האחרונות", "Last 10 years") : L("כל השנים (" + tbl.years + ")", "All years (" + tbl.years + ")")); mr.type = "button";
+        mr.addEventListener("click", function () { retAll = !retAll; renderRet(); }); s.appendChild(mr);
+      }
+      wrap.appendChild(s);
+      wrap.appendChild(el("div", "arb-note", L("התשואה היא שינוי מחיר הסגירה מסוף חודש לסוף חודש, מתואם לפיצולים, בלי דיבידנדים. ", "Return = change in the closing price from month end to month end, adjusted for splits, without dividends. ") +
+        (tbl.open ? L("תא עם מסגרת מקווקוות: החודש הנוכחי, שעוד לא הסתיים ולא נכלל בממוצע. ", "Dashed cell: the current month, still in progress and left out of the average. ") : "") +
+        L("הממוצע מחושב על השנים שמוצגות. נתונים: Twelve Data.", "The average covers the years shown. Data: Twelve Data.")));
+    } else if (hasKey && !retBusy && !retMsg) wrap.appendChild(el("div", "arb-empty", L("הקלידו טיקר כדי לראות את התשואה בכל חודש.", "Type a ticker to see its return in every month.")));
+    if (hasKey && !retEditKey) {
+      var ck = el("button", "ret-btn ret-btn--ghost ret-more", L("החלפת מפתח הנתונים", "Change the data key")); ck.type = "button"; ck.style.fontWeight = "400"; ck.style.fontSize = "12.5px";
+      ck.addEventListener("click", function () { retEditKey = true; retEl.scrollTop = 0; renderRet(); }); wrap.appendChild(ck);
+    }
+    retEl.scrollTop = top;
+    if (focus && !retBusy) { var nq = retEl.querySelector(".ret-in--tic"); if (nq) nq.focus(); }
   }
 
   /* ---------------- filtered panel ---------------- */
