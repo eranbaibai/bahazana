@@ -1,0 +1,2408 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>תדר</title>
+<link rel="manifest" href="manifest.webmanifest?v=teder">
+<link rel="icon" href="icon-192.png?v=teder">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=teder">
+<meta name="theme-color" content="#0b3335">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="תדר">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: #d1d7db;
+  color: #111b21;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+#artifact-root {
+  min-height: 100vh;
+  padding: 12px 16px 32px;
+  max-width: 1440px;
+  margin: 0 auto;
+}
+
+/* WhatsApp green top accent strip behind the window */
+.wa-backdrop {
+  position: relative;
+  margin-top: 8px;
+}
+
+.wa-shell {
+  display: grid;
+  grid-template-columns: 380px 1fr;
+  height: 780px;
+  max-height: 85vh;
+  min-height: 580px;
+  background-color: #ffffff;
+  border: 1px solid #d1d7db;
+  box-shadow: 0 6px 18px rgba(11, 20, 26, 0.14);
+  border-radius: 4px;
+  overflow: hidden;
+  direction: rtl;
+}
+
+/* ---------------- Sidebar (Contacts List) ---------------- */
+.wa-sidebar {
+  display: flex;
+  flex-direction: column;
+  background-color: #ffffff;
+  border-inline-end: 1px solid #e9edef;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.wa-sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 59px;
+  padding: 10px 16px;
+  background-color: #f0f2f5;
+  border-bottom: 1px solid #e9edef;
+  flex-shrink: 0;
+}
+
+.wa-profile-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.wa-user-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: #00a884;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.wa-app-title {
+  font-size: 16px;
+  font-weight: 700;
+  color: #111b21;
+  margin: 0;
+}
+
+.wa-app-subtitle {
+  font-size: 11px;
+  color: #667781;
+  margin: 0;
+}
+
+.wa-header-icons {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  color: #54656f;
+}
+
+.wa-icon-svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+  display: block;
+}
+
+.wa-search-bar {
+  padding: 8px 12px;
+  background-color: #ffffff;
+  border-bottom: 1px solid #f0f2f5;
+  flex-shrink: 0;
+}
+
+.wa-search-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background-color: #f0f2f5;
+  border-radius: 8px;
+  padding: 6px 12px;
+}
+
+.wa-search-box svg {
+  width: 16px;
+  height: 16px;
+  fill: #54656f;
+  flex-shrink: 0;
+}
+
+.wa-search-input {
+  border: none;
+  background: transparent;
+  width: 100%;
+  outline: none;
+  color: #111b21;
+  font-size: 13.5px;
+  font-family: inherit;
+}
+
+.wa-search-input::placeholder {
+  color: #667781;
+}
+
+.wa-filter-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px 8px;
+  background-color: #ffffff;
+  border-bottom: 1px solid #e9edef;
+  flex-shrink: 0;
+  overflow-x: auto;
+}
+
+.wa-pill {
+  border: none;
+  background-color: #f0f2f5;
+  color: #54656f;
+  border-radius: 16px;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  font-family: inherit;
+}
+
+.wa-pill:hover {
+  background-color: #e9edef;
+}
+
+.wa-pill.is-active {
+  background-color: #e7fce3;
+  color: #008069;
+  font-weight: 600;
+}
+
+.wa-contact-list {
+  flex: 1;
+  overflow-y: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background-color: #ffffff;
+}
+
+.wa-contact-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+  border-bottom: 1px solid #f0f2f5;
+  transition: background-color 0.12s ease;
+}
+
+.wa-contact-item:hover {
+  background-color: #f5f6f6;
+}
+
+.wa-contact-item.is-selected {
+  background-color: #f0f2f5;
+}
+
+.wa-contact-item[hidden] {
+  display: none;
+}
+
+.wa-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 12.5px;
+  color: #ffffff;
+  flex-shrink: 0;
+  letter-spacing: 0.02em;
+  direction: ltr;
+}
+
+.wa-avatar--green { background-color: #00a884; }
+.wa-avatar--teal { background-color: #008069; }
+.wa-avatar--blue { background-color: #027eb5; }
+.wa-avatar--indigo { background-color: #5e47d2; }
+.wa-avatar--amber { background-color: #d97706; }
+.wa-avatar--slate { background-color: #54656f; }
+
+.wa-contact-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.wa-contact-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 3px;
+}
+
+.wa-contact-name {
+  font-size: 15px;
+  font-weight: 600;
+  color: #111b21;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wa-contact-ticker {
+  font-size: 12px;
+  font-weight: 700;
+  color: #008069;
+  margin-inline-start: 4px;
+  direction: ltr;
+  display: inline-block;
+}
+
+.wa-contact-time {
+  font-size: 11.5px;
+  color: #667781;
+  flex-shrink: 0;
+}
+
+.wa-contact-item.has-unread .wa-contact-time {
+  color: #00a884;
+  font-weight: 600;
+}
+
+.wa-contact-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wa-contact-preview {
+  font-size: 13px;
+  color: #667781;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 1;
+}
+
+.wa-unread-badge {
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 10px;
+  background-color: #25d366;
+  color: #ffffff;
+  font-size: 11.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.wa-unread-badge[hidden] {
+  display: none;
+}
+
+/* ---------------- Chat Window (Right / Main Pane) ---------------- */
+.wa-chat-pane {
+  display: flex;
+  flex-direction: column;
+  background-color: #efeae2;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+
+.wa-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 59px;
+  padding: 10px 16px;
+  background-color: #f0f2f5;
+  border-bottom: 1px solid #d1d7db;
+  flex-shrink: 0;
+}
+
+.wa-chat-header-info {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.wa-back-btn {
+  display: none;
+  border: none;
+  background: transparent;
+  color: #54656f;
+  padding: 4px;
+  cursor: pointer;
+}
+
+.wa-chat-peer-title {
+  font-size: 15.5px;
+  font-weight: 600;
+  color: #111b21;
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wa-chat-peer-status {
+  font-size: 12px;
+  color: #667781;
+  margin: 1px 0 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wa-chat-threads-viewport {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 5% 20px;
+  background-color: #efeae2;
+  background-image: radial-gradient(#d8d2c9 0.85px, transparent 0.85px);
+  background-size: 18px 18px;
+}
+
+.wa-thread[hidden] {
+  display: none;
+}
+
+.wa-thread {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wa-encryption-chip,
+.wa-date-chip {
+  align-self: center;
+  background-color: #ffffff;
+  color: #54656f;
+  font-size: 12px;
+  padding: 5px 12px;
+  border-radius: 7.5px;
+  box-shadow: 0 1px 1px rgba(11, 20, 26, 0.08);
+  text-align: center;
+  max-width: 90%;
+  margin: 4px 0;
+}
+
+.wa-encryption-chip {
+  background-color: #fff5c4;
+  color: #54656f;
+  font-size: 11.5px;
+}
+
+/* Message Bubbles */
+.wa-msg {
+  position: relative;
+  max-width: 78%;
+  padding: 8px 11px 6px;
+  border-radius: 7.5px;
+  box-shadow: 0 1px 0.8px rgba(11, 20, 26, 0.13);
+  word-wrap: break-word;
+}
+
+/* Incoming from company/wire/broker */
+.wa-msg--in {
+  align-self: flex-start;
+  background-color: #ffffff;
+  border-start-start-radius: 0;
+}
+
+/* Outgoing / Desk note */
+.wa-msg--out {
+  align-self: flex-end;
+  background-color: #d9fdd3;
+  border-start-end-radius: 0;
+}
+
+.wa-msg-sender {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #008069;
+  margin-bottom: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.wa-msg-sender--broker {
+  color: #027eb5;
+}
+
+.wa-msg-sender--filing {
+  color: #b45309;
+}
+
+.wa-msg-tag {
+  font-size: 10.5px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background-color: #f0f2f5;
+  color: #54656f;
+}
+
+.wa-msg-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #111b21;
+}
+
+.wa-msg-meta {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #667781;
+  direction: ltr;
+}
+
+.wa-ticks {
+  color: #53bdeb;
+  font-weight: 700;
+  font-size: 11.5px;
+}
+
+/* Bottom Composer Bar */
+.wa-composer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  padding: 8px 16px;
+  background-color: #f0f2f5;
+  border-top: 1px solid #d1d7db;
+  flex-shrink: 0;
+}
+
+.wa-composer-box {
+  flex: 1;
+  background-color: #ffffff;
+  border-radius: 8px;
+  padding: 9px 14px;
+  color: #667781;
+  font-size: 13.5px;
+  border: 1px solid #e9edef;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.wa-send-circle {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background-color: #00a884;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* References section styling */
+main > [data-cite-refs-slot],
+.references {
+  margin-block-start: 24px;
+  background-color: #ffffff;
+  border: 1px solid #d1d7db;
+  border-radius: 6px;
+  padding: 16px 20px;
+  direction: ltr;
+}
+
+.references h2 {
+  font-optical-sizing: auto;
+  font-variation-settings: normal;
+  font-variant-numeric: normal;
+  font-variant-alternates: styleset(inter-ss07, inter-ss08) character-variant(inter-cv08, inter-cv10, inter-cv11);
+  font-family: InterVariable, Inter, system-ui, sans-serif;
+  font-weight: 560;
+  font-size: 1.375rem;
+  line-height: 1.75rem;
+  letter-spacing: -0.02em;
+  font-feature-settings: normal;
+  color: #111b21;
+  margin-top: 0;
+}
+
+/* Mobile responsiveness (375px phone support) */
+@media (max-width: 820px) {
+  #artifact-root {
+    padding: 8px 16px 24px;
+  }
+
+  .wa-shell {
+    grid-template-columns: 1fr;
+    height: 680px;
+  }
+
+  .wa-shell.mobile-chat-open .wa-sidebar {
+    display: none;
+  }
+
+  .wa-shell:not(.mobile-chat-open) .wa-chat-pane {
+    display: none;
+  }
+
+  .wa-back-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .wa-msg {
+    max-width: 90%;
+  }
+
+  .wa-chat-threads-viewport {
+    padding: 12px 12px 16px;
+  }
+}</style>
+<style>
+html, body { height: 100%; }
+body { background: #f0f2f5; }
+#artifact-root { padding: 0 !important; max-width: none !important; min-height: 100vh; min-height: 100dvh; }
+.wa-shell { height: 100vh !important; height: 100dvh !important; max-height: none !important; min-height: 0 !important;
+            border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
+
+.wa-live-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#25d366; margin-inline-start:6px; vertical-align:middle; }
+.wa-live-link { display:inline-block; margin-top:4px; font-size:0.8em; word-break:break-all; color:#027eb5; }
+.wa-live-summary { margin-top:4px; opacity:0.8; font-size:0.92em; }
+.wa-live-title { font-weight:600; }
+.wa-live-why { margin-top:4px; color:#3b4a54; }
+html[lang=en] .bz-arch { display:none !important; }
+.wa-live-brief { margin:6px 0 2px; }
+.wa-live-brief-text { margin:0; color:#202c33; line-height:1.5; font-size:14.2px; text-align:start; }
+.wa-live-event { font-size:12.5px; color:#54656f; margin-bottom:3px; }
+.wa-live-brief.is-old-event .wa-live-event { color:#b4570b; font-weight:600; }
+.wa-live-notext { font-size:12.5px; color:#8696a0; font-style:italic; }
+html[dir=ltr] .arb, html[dir=ltr] .wa-install-card, html[dir=ltr] .bz-sheet, html[dir=ltr] .bz-menu { direction:ltr; text-align:left; }
+html[dir=ltr] .arb-num { text-align:right; }
+html[dir=ltr] .wa-shell, html[dir=ltr] .bz-menu, html[dir=ltr] .wa-fpanel, html[dir=ltr] #login-screen, html[dir=ltr] .wa-install-ov { direction:ltr; }
+html[dir=ltr] .bz-menu-item { text-align:left; }
+html[dir=ltr] .wa-back-btn svg { transform:scaleX(-1); }
+html[dir=ltr] .arb-big { text-align:left; }
+html[dir=ltr] .arb-grp > summary::before { content:"▸"; }
+html[dir=ltr] .arb-grp[open] > summary::before { transform:rotate(90deg); }
+
+.wa-live-en { margin-top:6px; font-size:0.8em; color:#8696a0; text-align:left; unicode-bidi:plaintext; }
+.wa-app-subtitle.is-offline { color:#d9534f; }
+.wa-msg--filtered { display:none; opacity:0.55; border:1px dashed #b0b8bd; }
+body.show-filtered .wa-msg--filtered { display:block; }
+.wa-fpanel { position:fixed; bottom:0; z-index:50; overflow-y:auto; background:#f0f2f5; border-top:1px solid #d1d7db; }
+.wa-fpanel[hidden] { display:none; }
+.wa-fpanel-head { position:sticky; top:0; display:flex; justify-content:space-between; align-items:center; gap:8px;
+  padding:10px 14px; background:#fff; color:#54656f; font-size:13px; border-bottom:1px solid #e9edef; }
+.wa-fpanel-back { border:0; background:#008069; color:#fff; border-radius:14px; padding:4px 12px; font-size:13px; cursor:pointer; }
+.wa-fpanel-empty { padding:24px; text-align:center; color:#8696a0; }
+.wa-frow { margin:8px 10px; padding:8px 10px; background:#fff; border:1px dashed #b0b8bd; border-radius:8px; opacity:0.85; }
+.wa-frow-top { display:flex; gap:8px; align-items:center; font-size:12px; color:#8696a0; }
+.wa-frow-tic { font-weight:700; color:#008069; }
+.wa-frow-tag { flex:1; }
+.wa-frow-title { margin-top:4px; font-size:14px; color:#3b4a54; unicode-bidi:plaintext; }
+.wa-live-pub { margin-top:3px; font-size:12px; color:#667781; }
+.wa-msg-sender--official { color:#6d28d9; }
+.wa-vote { display:none; gap:2px; margin-inline-end:auto; }
+body.votes-on .wa-vote { display:inline-flex; }
+.wa-vote--panel { margin-top:6px; }
+.wa-vote-btn { border:1px solid transparent; background:transparent; border-radius:12px; padding:0 6px; font-size:14px; line-height:22px; cursor:pointer; opacity:.45; filter:grayscale(1); }
+.wa-vote-btn:hover { opacity:.8; }
+.wa-vote-btn.is-on { opacity:1; filter:none; }
+.wa-vote-btn[data-v="1"].is-on { background:#d1f4d9; border-color:#25a244; }
+.wa-vote-btn[data-v="-1"].is-on { background:#fbd5d5; border-color:#d93a3a; }
+.wa-msg.is-up, .wa-frow.is-up { background:#e3f6e6 !important; box-shadow: inset -4px 0 0 #25a244; }
+.wa-msg.is-down, .wa-frow.is-down { background:#fbe3e3 !important; box-shadow: inset -4px 0 0 #d93a3a; }
+.wa-msg-meta { display:flex; align-items:center; gap:6px; }
+body.votes-unsaved .wa-learn-btn { color:#d93a3a; }
+.wa-learn-card p { color:#3b4a54; font-size:15px; line-height:1.6; }
+.wa-learn-foot { font-size:13px !important; color:#667781 !important; margin:6px 0; }
+.wa-vote-why { margin-top:4px; font-size:12px; color:#54656f; }
+.wa-vote-why[hidden] { display:none; }
+.wa-vote-why { cursor:pointer; }
+.wa-msg.is-pending-down, .wa-frow.is-pending-down { outline:2px dashed #d93a3a; outline-offset:-2px; }
+.bz-removed { display:none !important; }
+.bz-in-menu { display:none !important; }
+.bz-menu { position:fixed; z-index:150; min-width:230px; background:#fff; border-radius:12px; padding:6px 0; direction:rtl;
+  box-shadow:0 8px 28px rgba(11,20,26,.28); }
+.bz-menu[hidden] { display:none; }
+.bz-menu-item { display:flex; align-items:center; gap:10px; width:100%; border:0; background:transparent; padding:11px 16px;
+  font-size:15px; color:#111b21; cursor:pointer; text-align:right; }
+.bz-menu-item:hover { background:#f5f6f6; }
+.bz-menu-ic { width:22px; text-align:center; }
+.bz-ov { position:fixed; inset:0; z-index:200; background:rgba(11,20,26,.45); }
+.bz-sheet { position:fixed; left:0; right:0; bottom:0; margin:0 auto; max-width:560px; background:#fff; border-radius:16px 16px 0 0;
+  box-shadow:0 -8px 30px rgba(0,0,0,.25); overflow-y:auto; direction:rtl; text-align:right; -webkit-overflow-scrolling:touch; }
+.bz-grab { width:40px; height:4px; border-radius:2px; background:#d1d7db; margin:8px auto 0; }
+.bz-body { padding:10px 16px calc(14px + env(safe-area-inset-bottom)); }
+.bz-title { font-size:17px; font-weight:700; color:#111b21; margin:2px 0 6px; }
+.bz-item { font-size:13px; color:#667781; background:#f0f2f5; border-radius:8px; padding:6px 8px; margin-bottom:8px;
+  display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.bz-label { font-size:14px; font-weight:600; color:#3b4a54; margin:8px 0 6px; }
+.bz-label--write { color:#00785f; }
+.bz-chips { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.bz-chip { border:1px solid #d1d7db; background:#f7f8fa; color:#3b4a54; border-radius:10px; padding:7px 8px; font-size:13px; cursor:pointer; text-align:center; }
+.bz-chip.is-on { background:#fbd5d5; border-color:#d93a3a; color:#8a1f1f; font-weight:600; }
+.bz-note { display:block; width:100%; box-sizing:border-box; border:2px solid #00a884; border-radius:10px; padding:8px 10px; font:inherit;
+  font-size:16px; resize:none; background:#fbfffd; }
+.bz-hint { font-size:12px; color:#667781; margin-top:6px; }
+.bz-hint.is-err { color:#d93a3a; font-weight:600; }
+.bz-hint--info { margin:6px 0 4px; }
+.bz-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
+.bz-btn { border-radius:12px; padding:11px 8px; font-size:15px; font-weight:600; cursor:pointer; border:2px solid transparent; }
+.bz-btn--primary { background:#00a884; color:#fff; }
+.bz-btn--primary.is-disabled { background:#b8d9cf; }
+.bz-btn--ghost { background:#fff; color:#3b4a54; border-color:#d1d7db; }
+.bz-text { color:#3b4a54; font-size:15px; line-height:1.6; }
+.bz-add { display:grid; grid-template-columns:7em 1fr; gap:6px 8px; }
+.bz-field { display:flex; flex-direction:column; gap:3px; min-width:0; }
+.bz-field-l { font-size:12px; color:#667781; }
+.bz-in { border:1px solid #d1d7db; border-radius:10px; padding:9px 8px; font-size:16px; min-width:0; width:100%; box-sizing:border-box; }
+.bz-in--ticker { text-transform:uppercase; }
+.bz-btn--add { grid-column:1 / -1; padding:10px 14px; }
+.bz-list { margin-top:8px; border-top:1px solid #e9edef; }
+.bz-list.is-busy { opacity:.5; pointer-events:none; }
+.bz-row { display:flex; align-items:center; gap:8px; padding:8px 2px; border-bottom:1px solid #f0f2f5; }
+.bz-row-tx { flex:1; display:flex; flex-wrap:wrap; align-items:baseline; gap:6px; min-width:0; }
+.bz-tic { font-weight:700; color:#008069; direction:ltr; }
+.bz-nm { color:#3b4a54; font-size:14px; direction:ltr; }
+.bz-badge { font-size:11px; background:#fff3c4; color:#7a5d00; border-radius:8px; padding:1px 6px; }
+.bz-mini { border-radius:10px; padding:5px 10px; font-size:13px; cursor:pointer; border:1px solid #d1d7db; background:#fff; color:#3b4a54; white-space:nowrap; }
+.bz-mini--danger { color:#b42318; border-color:#f1b4ae; }
+.wa-live-pub.is-old { color:#c0392b; font-weight:600; }
+.login-install { display:block; margin-top:16px; font-size:14px; color:#008069; text-decoration:none; }
+.login-install[hidden] { display:none; }
+.wa-install-ov { position:fixed; inset:0; z-index:100; background:rgba(11,20,26,.45); display:flex; align-items:center; justify-content:center; padding:20px; }
+.wa-install-card { background:#fff; border-radius:14px; padding:20px 22px 0; max-width:380px; width:100%; direction:rtl; text-align:right; box-shadow:0 8px 30px rgba(0,0,0,.25);
+  max-height:calc(100vh - 40px); max-height:calc(100dvh - 40px); overflow-y:auto; overscroll-behavior:contain; }
+.wa-install-card > :last-child { margin-bottom:0; }
+/* the page itself never scrolls: only the lists inside it, so the headers and back buttons stay on screen */
+html.bz-lock, html.bz-lock body { height:100%; overflow:hidden; overscroll-behavior:none; }
+html.bz-lock #artifact-root { min-height:0 !important; height:100vh; height:100dvh; overflow:hidden; }
+html.bz-lock .wa-shell { position:fixed !important; inset:0; }
+.wa-chat-threads-viewport, .wa-contact-list, .wa-fpanel, .bz-sheet { overscroll-behavior:contain; }
+.bz-top { position:sticky; top:0; z-index:2; background:#fff; display:flex; align-items:center; justify-content:flex-end;
+  padding:6px 10px 0; min-height:30px; }
+.bz-top .bz-grab { position:absolute; top:8px; left:50%; transform:translateX(-50%); margin:0; }
+.bz-x { border:0; background:#f0f2f5; color:#3b4a54; border-radius:16px; padding:5px 12px; font-size:14px; cursor:pointer; }
+.wa-share-btn { border:0; background:transparent; cursor:pointer; padding:0 6px; font-size:13px; line-height:22px; color:#54656f;
+  border-radius:12px; display:inline-flex; align-items:center; gap:3px; }
+.wa-share-btn:hover { background:#f0f2f5; }
+.wa-pill--arb { background:#e7f3ff !important; color:#0b5394 !important; }
+.wa-pill--ret { background:#eaf7ee !important; color:#0a6b2d !important; }
+.ret-form { display:flex; gap:8px; }
+.ret-in { flex:1; min-width:0; box-sizing:border-box; border:1px solid #d1d7db; border-radius:12px; padding:10px 12px; font-size:16px; font-family:inherit; background:#fff; color:#111b21; }
+.ret-in--tic { text-transform:uppercase; }
+.ret-in::placeholder { text-transform:none; }
+html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
+.ret-btn { border:0; border-radius:12px; padding:10px 16px; font-size:15px; font-weight:700; font-family:inherit; background:#008069; color:#fff; cursor:pointer; white-space:nowrap; }
+.ret-btn:disabled { opacity:.55; cursor:default; }
+.ret-btn--ghost { background:#e9edef; color:#3b4a54; }
+.ret-saved { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; align-items:center; }
+.ret-saved-t { font-size:12.5px; color:#667781; margin-inline-end:2px; }
+.ret-chip { display:inline-flex; align-items:center; border-radius:14px; background:#fff; border:1px solid #d1d7db; overflow:hidden; }
+.ret-chip.is-on { background:#d9f5e3; border-color:#25a244; }
+.ret-chip button { border:0; background:transparent; font-family:inherit; cursor:pointer; color:#111b21; min-height:34px; }
+.ret-chip-t { font-weight:700; font-size:13.5px; padding:4px 0; padding-inline:10px 4px; }
+.ret-chip-x { font-size:15px; padding:4px 0; padding-inline:6px 10px; color:#667781 !important; }
+.ret-msg { font-size:13.5px; line-height:1.5; margin-top:8px; color:#54656f; }
+.ret-msg.is-err { color:#b3261e; font-weight:600; }
+.ret-top { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+.ret-name { flex:1; min-width:0; font-size:18px; font-weight:800; color:#111b21; }
+.ret-name small { display:block; font-size:12px; font-weight:400; color:#667781; }
+.ret-scroll { overflow-x:auto; -webkit-overflow-scrolling:touch; margin:0 -6px; }
+.ret-tbl { border-collapse:separate; border-spacing:2px; width:100%; min-width:800px; font-size:13px; font-variant-numeric:tabular-nums; }
+.ret-tbl th { font-weight:600; color:#54656f; font-size:12px; padding:4px 2px; text-align:center; }
+.ret-tbl tbody th, .ret-tbl tfoot th, .ret-tbl thead th:first-child { position:sticky; inset-inline-start:0; background:#fff; z-index:1; padding-inline:6px; white-space:nowrap; }
+.ret-tbl td { text-align:center; padding:7px 3px; border-radius:5px; color:#111b21; direction:ltr; white-space:nowrap; }
+.ret-tbl .ret-year { font-weight:800; border-inline-start:3px solid #fff; }
+.ret-tbl tfoot th, .ret-tbl tfoot td { border-top:2px solid #d1d7db; border-radius:0; }
+.ret-g1 { background:#d6f2de; } .ret-g2 { background:#a5e0b6; } .ret-g3 { background:#6cc987; }
+.ret-r1 { background:#fbdcd9; } .ret-r2 { background:#f5b3ad; } .ret-r3 { background:#ec8a82; }
+.ret-z { background:#eceff1; }
+.ret-part { outline:2px dashed #54656f; outline-offset:-2px; }
+.ret-more { display:block; margin:10px auto 0; }
+.ret-steps { margin:8px 0 12px; padding-inline-start:20px; font-size:14px; line-height:1.7; color:#3b4a54; }
+@media (max-width:520px) { .ret-tbl { min-width:740px; font-size:12px; } }
+.wa-filter-pills { flex-wrap:wrap; row-gap:6px; }
+@media (max-width:380px) { .wa-filter-pills { gap:5px; padding-inline:8px; } .wa-pill { padding-inline:9px !important; font-size:12px !important; } }
+.arb { position:fixed; inset:0; z-index:80; background:#f0f2f5; overflow-y:auto; overscroll-behavior:contain; direction:rtl; text-align:right;
+  -webkit-overflow-scrolling:touch; }
+.arb[hidden] { display:none; }
+.arb-head { position:sticky; top:0; z-index:3; display:flex; align-items:center; gap:10px; background:#008069; color:#fff;
+  padding:max(10px, env(safe-area-inset-top)) 12px 10px; }
+.arb-back { border:0; background:rgba(255,255,255,.18); color:#fff; border-radius:16px; padding:6px 12px; font-size:15px; cursor:pointer; }
+.arb-h1 { font-size:17px; font-weight:700; }
+.arb-sub { font-size:12px; opacity:.85; }
+.arb-wrap { max-width:920px; margin:0 auto; padding:12px 12px calc(24px + env(safe-area-inset-bottom)); }
+.arb-cards { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.arb-card { background:#fff; border-radius:14px; padding:12px 14px; box-shadow:0 1px 2px rgba(11,20,26,.08); }
+.arb-card-t { font-size:13px; color:#667781; font-weight:600; }
+.arb-big { font-size:30px; font-weight:800; direction:ltr; text-align:right; margin:2px 0; unicode-bidi:plaintext; }
+.arb-pos { color:#0a7d33; } .arb-neg { color:#c0392b; } .arb-flat { color:#54656f; }
+.arb-line { font-size:13px; color:#3b4a54; margin-top:2px; }
+.arb-mood { font-size:13px; font-weight:600; margin-top:6px; }
+.arb-sec { background:#fff; border-radius:14px; padding:12px 14px; margin-top:10px; box-shadow:0 1px 2px rgba(11,20,26,.08); }
+.arb-sec-t { font-size:14px; font-weight:700; color:#111b21; margin-bottom:8px; }
+.arb-chips { display:flex; flex-wrap:wrap; gap:6px; }
+.arb-chip { border-radius:12px; padding:4px 10px; font-size:13px; background:#f0f2f5; }
+.arb-chip b { direction:ltr; unicode-bidi:plaintext; }
+.arb-bars { display:grid; gap:6px; }
+.arb-bar { display:grid; grid-template-columns:5.5em 1fr 3.6em; align-items:center; gap:8px; font-size:13px; color:#3b4a54; }
+.arb-track { position:relative; height:10px; background:#f0f2f5; border-radius:5px; }
+.arb-track::after { content:""; position:absolute; top:-2px; bottom:-2px; left:50%; width:1px; background:#b0b8bd; }
+.arb-fill { position:absolute; top:0; bottom:0; border-radius:5px; }
+.arb-num { direction:ltr; text-align:left; font-weight:600; unicode-bidi:plaintext; }
+.arb-group { font-size:15px; font-weight:700; color:#111b21; margin:16px 4px 6px; }
+.arb-row { background:#fff; border-radius:12px; padding:10px 12px; margin-bottom:6px; display:grid; grid-template-columns:1fr auto; gap:2px 10px;
+  box-shadow:0 1px 1px rgba(11,20,26,.06); }
+.arb-row.is-warn { opacity:.6; }
+.arb-row[hidden], .arb-grp[hidden] { display:none; }
+.arb-search { display:block; width:100%; box-sizing:border-box; margin:14px 0 4px; border:1px solid #d1d7db; border-radius:12px; padding:10px 12px;
+  font-size:16px; background:#fff; }
+.arb-grp { margin-top:6px; }
+.arb-grp > summary { list-style:none; cursor:pointer; display:flex; align-items:center; justify-content:space-between; gap:8px;
+  background:#e9edef; border-radius:10px; padding:9px 12px; margin:10px 0 6px; font-size:14.5px; }
+.arb-grp > summary::-webkit-details-marker { display:none; }
+.arb-grp > summary::before { content:"◂"; color:#667781; margin-inline-end:6px; transition:transform .15s; }
+.arb-grp[open] > summary::before { transform:rotate(-90deg); }
+.arb-grp > summary > span { flex:1; }
+.arb-gmed { direction:ltr; unicode-bidi:plaintext; font-size:14px; }
+.arb-name { font-weight:700; color:#111b21; font-size:15px; }
+.arb-tic { color:#008069; font-weight:700; font-size:12px; margin:0 6px; direction:ltr; unicode-bidi:isolate; }
+.arb-gap { grid-row:span 2; align-self:center; text-align:center; min-width:72px; }
+.arb-gap b { display:block; font-size:19px; direction:ltr; unicode-bidi:plaintext; }
+.arb-gap small { font-size:11px; color:#667781; }
+.arb-px { font-size:13px; color:#3b4a54; }
+.arb-px span { white-space:nowrap; }
+.arb-meta { grid-column:1 / -1; font-size:11.5px; color:#8696a0; display:flex; flex-wrap:wrap; gap:4px 12px; }
+.arb-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#25d366; margin-inline-end:3px; }
+.arb-dot.is-off { background:#b0b8bd; }
+.arb-note { font-size:12.5px; color:#667781; line-height:1.6; margin-top:14px; }
+.arb-empty { text-align:center; color:#667781; padding:40px 10px; }
+@media (max-width:520px) { .arb-big { font-size:26px; } .arb-cards { gap:8px; } }
+
+.wa-share-btn svg { width:16px; height:16px; fill:currentColor; }
+.wa-msg-meta .wa-share-btn { margin-inline-end:4px; }
+.bz-share-pre { white-space:pre-wrap; font-size:13px; color:#3b4a54; background:#f0f2f5; border-radius:8px; padding:8px 10px; margin:4px 0 10px;
+  max-height:30vh; overflow-y:auto; unicode-bidi:plaintext; }
+.wa-install-card h3 { margin:0 0 10px; font-size:18px; color:#111b21; }
+.wa-install-card ol { margin:0 0 16px; padding-inline-start:20px; color:#3b4a54; font-size:15px; line-height:1.6; }
+.wa-install-close { width:100%; border:0; border-radius:10px; background:#00a884; color:#fff; padding:10px; font-size:16px; cursor:pointer;
+  position:sticky; bottom:0; margin:8px 0 16px; box-shadow:0 -10px 12px #fff; }
+.wa-live-tools { display:flex; gap:2px; align-items:center; }
+.wa-live-btn { border:0; background:transparent; cursor:pointer; color:#54656f; border-radius:50%; width:38px; height:38px;
+  display:inline-flex; align-items:center; justify-content:center; position:relative; font:inherit; text-decoration:none; }
+.wa-live-btn:hover { background:#e2e5e8; }
+.wa-live-btn.is-on { background:#d9fdd3; color:#008069; }
+.wa-live-btn svg { width:22px; height:22px; fill:currentColor; }
+.wa-live-count { position:absolute; top:0; inset-inline-end:-2px; background:#8696a0; color:#fff; font-size:10px; line-height:15px;
+  min-width:15px; border-radius:8px; padding:0 3px; }
+.wa-sidebar-header { padding-top: max(10px, env(safe-area-inset-top)); height: auto; min-height: 59px; }
+.wa-chat-header { padding-top: max(10px, env(safe-area-inset-top)); }
+#login { position:fixed; inset:0; background:#f0f2f5; display:flex; align-items:center; justify-content:center; z-index:100; padding:24px; }
+#login[hidden] { display:none; }
+.login-card { background:#fff; border-radius:16px; box-shadow:0 6px 24px rgba(11,20,26,.12); padding:32px 28px; width:100%; max-width:360px; text-align:center; }
+.login-logo { width:72px; height:72px; border-radius:18px; margin:0 auto 12px; display:block; }
+.login-card h1 { margin:0 0 4px; font-size:26px; color:#111b21; }
+.login-card p { margin:0 0 20px; color:#667781; }
+.login-card input[type=password] { width:100%; font-size:17px; padding:12px 14px; border:1px solid #d1d7db; border-radius:10px; outline:none; text-align:center; }
+.login-card input[type=password]:focus { border-color:#00a884; }
+.login-card label { display:flex; gap:8px; align-items:center; justify-content:center; margin:14px 0; color:#54656f; font-size:14px; }
+.login-card button { width:100%; background:#00a884; color:#fff; border:0; border-radius:10px; padding:12px; font-size:17px; cursor:pointer; }
+.login-card button:disabled { opacity:.6; }
+#login-err { min-height:20px; margin-top:12px; color:#d9534f; font-size:14px; }
+
+/* ---------------- Teder brand: deep petrol, same as the icon ---------------- */
+#login { background:linear-gradient(145deg, #12474a, #082628); }
+.login-logo { border-radius:0; }
+.wa-sidebar-header { background-color:#0b3335; border-bottom-color:#0b3335; }
+.wa-sidebar-header .wa-app-title { color:#fff; }
+.wa-sidebar-header .wa-app-subtitle { color:#a9c4c3; }
+.wa-sidebar-header .wa-app-subtitle.is-offline { color:#ffa19a; }
+.wa-sidebar-header .wa-live-btn { color:#d3e3e2; }
+.wa-sidebar-header .wa-live-btn:hover { background:rgba(255,255,255,.12); }
+.wa-sidebar-header .wa-live-btn.is-on { background:#2ee6a0; color:#082628; }
+.wa-user-avatar { background:none; border-radius:0; }
+.wa-user-avatar img { width:100%; height:100%; display:block; }
+.arb-head { background:#0b3335; }
+</style>
+</head>
+<body>
+<div id="login" hidden>
+  <form class="login-card" id="login-form" autocomplete="on">
+    <img class="login-logo" src="icon-192.png?v=teder" alt="">
+    <h1>תדר</h1>
+    <p>45 מניות במעקב</p>
+    <input type="text" name="username" value="bahazana" autocomplete="username" hidden>
+    <input type="password" id="login-pw" autocomplete="current-password" placeholder="סיסמה" required>
+    <label><input type="checkbox" id="login-remember" checked> לזכור אותי במכשיר הזה</label>
+    <button type="submit" id="login-btn">כניסה</button>
+    <div id="login-err"></div>
+    <a href="#" class="login-install" id="login-install" hidden>📲 התקנה כאפליקציה בטלפון או במחשב</a>
+  </form>
+</div>
+<main id="artifact-root"></main>
+<script>function initWaUI() {(function () {
+  var shell = document.getElementById("wa-shell");
+  var contactItems = Array.prototype.slice.call(document.querySelectorAll(".wa-contact-item"));
+  var threads = Array.prototype.slice.call(document.querySelectorAll(".wa-thread"));
+  var searchInput = document.getElementById("wa-search-input");
+  var filterButtons = Array.prototype.slice.call(document.querySelectorAll(".wa-pill"));
+  var peerTitle = document.getElementById("wa-active-name");
+  var peerStatus = document.getElementById("wa-active-status");
+  var peerAvatar = document.getElementById("wa-active-avatar");
+  var backBtn = document.getElementById("wa-back-btn");
+  var viewport = document.getElementById("wa-threads-viewport");
+
+  var activeFilter = "all";
+
+  function selectContact(item, openMobile) {
+    if (!item) return;
+    var ticker = item.getAttribute("data-ticker");
+    var name = item.getAttribute("data-name");
+    var status = item.getAttribute("data-status");
+    var avatarColor = item.getAttribute("data-color");
+
+    contactItems.forEach(function (el) {
+      el.classList.toggle("is-selected", el === item);
+    });
+
+    /* Clear unread badge on view, just like WhatsApp Web */
+    var badge = item.querySelector(".wa-unread-badge");
+    if (badge) {
+      badge.setAttribute("hidden", "hidden");
+      badge.style.display = "none";
+    }
+    item.classList.remove("has-unread");
+
+    threads.forEach(function (th) {
+      if (th.getAttribute("data-thread") === ticker) {
+        th.removeAttribute("hidden");
+      } else {
+        th.setAttribute("hidden", "hidden");
+      }
+    });
+
+    if (peerTitle) {
+      peerTitle.textContent = name + " (" + ticker + ")";
+    }
+    if (peerStatus) {
+      peerStatus.textContent = status || "";
+    }
+    if (peerAvatar) {
+      peerAvatar.textContent = ticker;
+      peerAvatar.className = "wa-avatar wa-avatar--" + (avatarColor || "green");
+    }
+
+    if (openMobile && shell) {
+      shell.classList.add("mobile-chat-open");
+    }
+
+    if (viewport) {
+      viewport.scrollTop = viewport.scrollHeight;
+    }
+  }
+
+  function applyFilters() {
+    var query = (searchInput ? searchInput.value : "").trim().toLowerCase();
+
+    contactItems.forEach(function (item) {
+      var ticker = (item.getAttribute("data-ticker") || "").toLowerCase();
+      var name = (item.getAttribute("data-name") || "").toLowerCase();
+      var category = item.getAttribute("data-cat") || "all";
+      var hasFresh = item.getAttribute("data-fresh") === "true";
+
+      var matchesSearch = !query || ticker.indexOf(query) !== -1 || name.indexOf(query) !== -1;
+      var matchesPill =
+        activeFilter === "all" ||
+        (activeFilter === "fresh" && hasFresh) ||
+        (activeFilter === "filings" && category.indexOf("filings") !== -1) ||
+        (activeFilter === "brokers" && category.indexOf("brokers") !== -1);
+
+      if (matchesSearch && matchesPill) {
+        item.removeAttribute("hidden");
+      } else {
+        item.setAttribute("hidden", "hidden");
+      }
+    });
+  }
+
+  contactItems.forEach(function (item) {
+    item.addEventListener("click", function () {
+      selectContact(item, true);
+    });
+    item.addEventListener("keydown", function (ev) {
+      if (ev.key === "Enter" || ev.key === " ") {
+        ev.preventDefault();
+        selectContact(item, true);
+      }
+    });
+  });
+
+  filterButtons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      activeFilter = btn.getAttribute("data-filter") || "all";
+      filterButtons.forEach(function (b) {
+        b.classList.toggle("is-active", b === btn);
+      });
+      applyFilters();
+    });
+  });
+
+  if (searchInput) {
+    searchInput.addEventListener("input", applyFilters);
+  }
+
+  if (backBtn && shell) {
+    backBtn.addEventListener("click", function () {
+      shell.classList.remove("mobile-chat-open");
+    });
+  }
+})();
+}</script>
+<script>
+(function () {
+  "use strict";
+  var KEY_STORE = "bahazana.key", SEEN_STORE = "bahazana.lastSeen";
+  var POLL_MS = 90000, STALE_MIN = 35;
+  var te = new TextEncoder(), td = new TextDecoder();
+  var key = null, lastId = 0, prevSeen = 0, firstLoad = true, newUnread = 0, filteredToday = 0;
+  var filteredItems = [], filterPanel = null;
+  var votes = {}, voteInfo = {}, fbAuth = null, voteTimer = null, VOTE_STORE = "bhz_pending_votes";
+  var REASONS = [["small", "קטן / לא מהותי"], ["dup", "כבר ידעתי (כפילות)"], ["old", "ישן"],
+                 ["notabout", "לא באמת על החברה"], ["noise", "פרשנות / רעש"], ["topic", "הנושא לא מעניין"]];
+  var REASON_HE = {}; REASONS.forEach(function (r) { REASON_HE[r[0]] = r[1]; });
+
+  /* ---------------- language: English by default, Hebrew from the ⋮ menu (saved per device) ---------------- */
+  var LANG = "en"; try { LANG = localStorage.getItem("bhz_lang") || "en"; } catch (e) {}
+  var EN = LANG !== "he";
+  document.documentElement.lang = EN ? "en" : "he"; document.documentElement.dir = EN ? "ltr" : "rtl";
+  function L(he, en) { return EN ? en : he; }
+  var LOC = EN ? "en-GB" : "he-IL";
+  var TR = {"תדר": "Teder", "ב": "B", "השיחה מתעדכנת אוטומטית": "The chat updates automatically", "סיסמה": "Password", "כניסה": "Sign in", "לזכור אותי במכשיר הזה": "Remember me on this device", "📲 התקנה כאפליקציה בטלפון או במחשב": "📲 Install as an app on your phone or computer", "סיסמה שגויה": "Wrong password", "השבוע": "This week", "דיווחים וחדשות": "Filings & news", "אין עדכונים עדיין · ממתין לידיעה הבאה": "No updates yet · waiting for the next item", "אין עדכונים עדיין. ידיעות חדשות יופיעו כאן אחרי סינון AI.": "No updates yet. New items will appear here after AI filtering.", "עדכונים חדשים נכנסים לתחתית השיחה, אחרי סינון AI.": "New items arrive at the bottom of the chat, after AI filtering.", "חזרה לרשימת המניות": "Back to the stock list", "חיפוש סימול או שם חברה (למשל ANT, CIEN, JPM)...": "Search a ticker or company (e.g. ANT, CIEN, JPM)...", "סינון צ׳אטים": "Filter chats", "עדכונים חיים · ": "Live updates · ", "דיווח SEC": "SEC filing", "🏢 הודעה רשמית של החברה": "🏢 Official company release", "📰 הודעה לעיתונות": "📰 Press release", "חדשות": "News", "סונן · ": "Filtered · ", "פתיחת המקור ↗": "Open source ↗", "רלוונטי - כזה אני רוצה": "Relevant - I want items like this", "לא רלוונטי - לא להציג כאלה": "Not relevant - don't show items like this", "שיתוף": "Share", "שיתוף ההודעה": "Share this item", "וואטסאפ": "WhatsApp", "וואטסאפ עסקי / אחר": "WhatsApp Business / other", "העתקת הטקסט": "Copy text", "הועתק ✓": "Copied ✓", "סמנו והעתיקו ידנית": "Select and copy manually", "סריקה אחרונה ": "Last scan ", "ממתין לסריקה הראשונה": "Waiting for the first scan", "מכסת AI נוצלה · חוזר ב-": "AI quota used up · back at ", "סינון AI פעיל": "AI filter active", "ה-AI לא ענה בסריקה האחרונה · ננסה שוב בסריקה הבאה": "The AI did not answer in the last scan · retrying next scan", "מודל: ": "Model: ", "מכסת AI נוצלה": "AI quota used up", " · לא הגיב": " · no answer", "קטן / לא מהותי": "Minor / immaterial", "כבר ידעתי (כפילות)": "Already knew (duplicate)", "ישן": "Old news", "לא באמת על החברה": "Not really about the company", "פרשנות / רעש": "Commentary / noise", "הנושא לא מעניין": "Topic not of interest", "👍 סימנת שהידיעה רלוונטית": "👍 You marked this item relevant", "👎 למה הידיעה לא רלוונטית?": "👎 Why is this item not relevant?", "בחרו סיבה:": "Pick a reason:", "✏️ ו/או כתבו במילים שלכם (מומלץ, נותן למערכת הקשר):": "✏️ And/or write it in your own words (recommended, it gives the system context):", "✏️ רוצים להסביר למה? (לא חובה)": "✏️ Want to say why? (optional)", "למשל: בריו טינטו מעניינים אותי רק חוזים מעל חצי מיליארד דולר": "e.g. For Rio Tinto I only care about contracts above half a billion dollars", "למשל: כל חוזה ממשלתי בתחום הביטחון מעניין אותי": "e.g. Every government defense contract interests me", "שמירת הסימון": "Save vote", "שמירה עם ההסבר": "Save with the note", "דלג, בלי הסבר": "Skip, no note", "ביטול": "Cancel", "חובה לבחור סיבה או לכתוב כמה מילים. בלי זה הסימון לא יישמר.": "Pick a reason or write a few words. Without it the vote is not saved.", "השמירה נכשלה. בדקו את החיבור ונסו שוב.": "Saving failed. Check the connection and try again.", "מה המערכת למדה מהסימונים": "What the system learned from your votes", "מה המערכת למדה מהסימונים שלכם": "What the system learned from your votes", "הסימון עוד לא הופעל: חסר מפתח הסימונים (FEEDBACK_TOKEN) בהגדרות המאגר.": "Voting is not active yet: the voting key (FEEDBACK_TOKEN) is missing in the repository settings.", "עוד אין כללים. סמנו 👍 על ידיעות שאתם רוצים ו-👎 על ידיעות מיותרות (גם ברשימת המסוננות). פעם ביום, אחרי לפחות 5 סימונים, המערכת מסכמת מהם כללים ומפעילה אותם בסינון.": "No rules yet. Mark 👍 on items you want and 👎 on unnecessary ones (also in the filtered list). Once a day, after at least 5 votes, the system turns them into rules for the filter.", "נלמד לאחרונה: ": "Last learned: ", "→ חזרה": "← Back", "חזרה": "Back", "הבנתי": "Got it", "עוד": "More", "✕ סגירה": "✕ Close", "התקנה כאפליקציה": "Install as an app", "סריקה עכשיו (נפתח ב-GitHub)": "Scan now (opens GitHub)", "יציאה (שכחת הסיסמה במכשיר)": "Sign out (forget the password on this device)", "לצאת? בכניסה הבאה תתבקש הסיסמה.": "Sign out? You will need the password next time.", "הצגת ידיעות שה-AI סינן": "Show items the AI filtered out", "אין ידיעות מסוננות": "No filtered items", "ניהול מניות במעקב": "Manage tracked stocks", "📋 ניהול מניות": "📋 Manage stocks", "📋 מניות במעקב": "📋 Tracked stocks", "➕ הוספת מניה": "➕ Add a stock", "טיקר": "Ticker", "שם החברה באנגלית": "Company name in English", "➕ הוספה למעקב": "➕ Add to tracking", "שם החברה כפי שהוא מופיע בכותרות חדשות. דיווחי SEC נמצאים אוטומטית לפי הטיקר. המעקב מתחיל בסריקה הבאה (עד רבע שעה).": "The company name as it appears in news headlines. SEC filings are found automatically by ticker. Tracking starts at the next scan (within 15 minutes).", "טיקר לא תקין. אותיות באנגלית, למשל NVDA או BRK.B.": "Invalid ticker. English letters, e.g. NVDA or BRK.B.", "חסר שם החברה באנגלית, למשל NVIDIA.": "The English company name is missing, e.g. NVIDIA.", "טוען את הרשימה...": "Loading the list...", "טוען נתונים...": "Loading data...", "טוען...": "Loading...", "הרשימה תופיע אחרי הסריקה הבאה.": "The list appears after the next scan.", "לא הצלחתי לקרוא שינויים קודמים. הרשימה עשויה להיות חלקית.": "Could not read earlier changes. The list may be incomplete.", "ניהול המניות מהאפליקציה דורש את מפתח הסימונים (FEEDBACK_TOKEN) בהגדרות המאגר.": "Managing stocks from the app needs the voting key (FEEDBACK_TOKEN) in the repository settings.", "הסרה": "Remove", "החזרה": "Restore", "ממתינה לסריקה": "Waiting for the scan", "תוסר בסריקה הבאה": "Removed at the next scan", "נוספה מהאפליקציה": "Added from the app", "הוסרו מהמעקב": "Removed from tracking", "נוספה למעקב": "Added to tracking", "נוספה למעקב · עדכונים יופיעו כאן": "Added to tracking · updates will appear here", "מניה שנוספה למעקב. עדכונים חדשים יופיעו כאן אחרי סינון AI.": "A newly tracked stock. New items will appear here after AI filtering.", " נוספה. המעקב מתחיל בסריקה הבאה (עד רבע שעה).": " added. Tracking starts at the next scan (within 15 minutes).", " כבר במעקב.": " is already tracked.", " תוסר מהמעקב בסריקה הבאה.": " will be removed at the next scan.", " תחזור למעקב בסריקה הבאה.": " will be tracked again from the next scan.", " נשארת במעקב.": " stays tracked.", "ההוספה של ": "Adding ", " בוטלה.": " was cancelled.", "להסיר את ": "Remove ", ") מהמעקב? ההודעות שלה יוסתרו, ואפשר להחזיר אותה בכל עת.": ") from tracking? Its messages will be hidden, and you can restore it any time.", "לא ניתן לטעון עדכונים · ננסה שוב": "Cannot load updates · retrying", "לא ניתן לטעון: ": "Cannot load: ", "פותח...": "Opening...", "עודכן ": "Updated ", "עדכון אחרון ": "Last update ", "פורסם ": "Published ", "פורסם: ": "Published: ", "התקנה באייפון או באייפד": "Install on iPhone or iPad", "התקנה באנדרואיד": "Install on Android", "התקנה ב-Chrome": "Install in Chrome", "התקנה ב-Edge": "Install in Edge", "התקנה בספארי במק": "Install in Safari on Mac", "התקנה בדפדפן של סמסונג": "Install in Samsung Internet", "פיירפוקס לא תומך בהתקנה": "Firefox does not support installing", "הדף נפתח בתוך אפליקציה אחרת": "The page opened inside another app", "לחץ על כפתור השיתוף ⎙ (בספארי: בתחתית המסך. בכרום: בפינה העליונה).": "Tap the share button ⎙ (Safari: at the bottom. Chrome: at the top).", "גלול מטה ובחר \"הוסף למסך הבית\".": "Scroll down and choose \"Add to Home Screen\".", "לחץ \"הוסף\". הסמל של תדר יופיע במסך הבית.": "Tap \"Add\". The Teder icon appears on the home screen.", "לחץ על התפריט ⋮ בפינה העליונה של Chrome.": "Tap the ⋮ menu at the top of Chrome.", "בחר \"התקנת אפליקציה\" או \"הוספה למסך הבית\".": "Choose \"Install app\" or \"Add to Home screen\".", "לחץ על סמל ההתקנה בשורת הכתובת (מסך עם חץ), או:": "Click the install icon in the address bar (a screen with an arrow), or:", "תפריט ⋮ ← \"העברה, שמירה ושיתוף\" ← \"התקנת הדף כאפליקציה\".": "Menu ⋮ → \"Cast, save and share\" → \"Install page as app\".", "לחץ על התפריט ⋯ בפינה העליונה.": "Click the ⋯ menu at the top.", "בחר \"אפליקציות\" ואז \"התקן אתר זה כאפליקציה\".": "Choose \"Apps\" and then \"Install this site as an app\".", "בתפריט העליון: קובץ ← \"הוסף ל-Dock\".": "In the top menu: File → \"Add to Dock\".", "לחץ על התפריט ≡ בתחתית המסך.": "Tap the ≡ menu at the bottom.", "בחר \"הוסף דף אל\" ואז \"מסך הבית\".": "Choose \"Add page to\" and then \"Home screen\".", "פתח את הכתובת ב-Chrome, Edge או Safari ובחר בתפריט \"הוספה למסך הבית\" או \"התקנה\".": "Open the address in Chrome, Edge or Safari and choose \"Add to Home screen\" or \"Install\" in the menu.", "הדפדפן שבתוך וואטסאפ, ג'ימייל, לינקדאין וכו' לא מאפשר התקנה.": "The browser inside WhatsApp, Gmail, LinkedIn etc. cannot install apps.", "לחץ על ⋯ או על סמל המצפן, ובחר \"פתיחה בדפדפן\" (Safari או Chrome).": "Tap ⋯ or the compass icon and choose \"Open in browser\" (Safari or Chrome).", "שם לחץ שוב על כפתור ההתקנה.": "Then tap the install button again.", "פתח את הכתובת הזו ב-Chrome או ב-Edge, היכנס, ולחץ שם על כפתור ההתקנה.": "Open this address in Chrome or Edge, sign in, and tap the install button there.", "📊 ארביטראז'": "📊 Arbitrage", "לוח ארביטראז'": "Arbitrage board", "חי": "Live", "סגירה": "Close", "סגירה ": "Close ", "ניו יורק": "New York", "ניו יורק ": "New York ", "ת\"א": "TLV", "ת\"א ": "TLV ", "מחיר מקומי: ": "Local price: ", "סטייה מהרגיל: ": "Deviation from normal: ", "רגיל: ": "Normal: ", "פרמיה בארה\"ב": "US premium", "דיסקאונט בארה\"ב": "US discount", "🇮🇱 דואליות ישראליות": "🇮🇱 Israeli dual listings", "🌍 ענקיות העולם": "🌍 Global giants", "פרמיה חציונית בניו יורק · ": "Median New York premium · ", "מסחר חופף": "overlapping trading", "לפי מחירים אחרונים": "by latest prices", "לעומת ממוצע 30 יום: ": "vs 30-day average: ", "⚖️ אין פער סנטימנט משמעותי": "⚖️ No meaningful sentiment gap", " לעומת הרגיל": " versus normal", "📈 משקיעי ארה\"ב אופטימיים יותר מהשוק ב": "📈 US investors are more optimistic than the market in ", "📉 משקיעי ארה\"ב זהירים יותר מהשוק ב": "📉 US investors are more cautious than the market in ", "החריגים: הכי רחוקים מהפער הרגיל שלהם": "Outliers: furthest from their usual gap", "הפערים הגדולים כרגע": "Largest gaps right now", "פילוח לפי מדינה (פער חציוני)": "By country (median gap)", "חיפוש מניה (שם או טיקר)": "Search a stock (name or ticker)", "🇮🇱 ישראל: תל אביב מול ניו יורק": "🇮🇱 Israel: Tel Aviv vs New York", "🌏 אסיה ואוסטרליה": "🌏 Asia & Australia", "🇪🇺 אירופה": "🇪🇺 Europe", "🌎 אמריקה הלטינית ואפריקה": "🌎 Latin America & Africa", "🇨🇦 קנדה: אותה מניה בטורונטו, הפער כמעט תמיד קרוב ל-0": "🇨🇦 Canada: the same share in Toronto, the gap is almost always near 0", "🔸 OTC: נסחרות בארה\"ב רק מחוץ לבורסה, מסחר דליל ופערים רועשים": "🔸 OTC: traded in the US only over the counter, thin trading and noisy gaps", "הלוח עוד לא נוצר. הוא יופיע אחרי הסריקה הבאה.": "The board has not been built yet. It appears after the next scan.", " · נתונים אחרונים שנשמרו": " · last saved data", "ישראל": "Israel", "פער חריג: ייתכן יחס המרה שגוי": "Unusual gap: the conversion ratio may be wrong", " ימים": " days", " שעות": " h", " דקות": " min", " דק׳": " min", " סריקות": " scans", " סימונים": " votes", " מניות": " stocks"};
+  var TR_RE = [
+    [/לפני (\d+) דקות/g, "$1 min ago"], [/לפני (\d+) שעות/g, "$1 h ago"], [/לפני (\d+) ימים/g, "$1 days ago"],
+    [/הסריקה האחרונה לפני (\d+) דק׳/g, "Last scan $1 min ago"], [/AI לא פעיל כבר (\d+) סריקות/g, "AI down for $1 scans"],
+    [/(\d+) ממתינות לדירוג/g, "$1 awaiting rating"], [/המחיר לא התעדכן מאז ([\d.]+): כמעט אין מסחר/g, "No price update since $1: almost no trading"], [/סוננו (\d+)/g, "$1 filtered"],
+    [/(\d+) מקורות רשמיים לא זמינים \(/g, "$1 official sources unavailable ("],
+    [/(\d+) עדכונים בארכיון/g, "Live feed"], [/(\d+) מניות במעקב/g, "$1 stocks tracked"], [/הכל \((\d+)\)/g, "All ($1)"],
+    [/↑ (\d+) בפרמיה · ↓ (\d+) בדיסקאונט · מתוך (\d+)/g, "↑ $1 at a premium · ↓ $2 at a discount · of $3"],
+    [/ידיעות שסוננו · (\d+) בסך הכול, מוצגות האחרונות/g, "Filtered items · $1 in total, latest shown"],
+    [/סימונים פעילים: 👍 (\d+) · 👎 (\d+)\. סימון חדש נכנס לדוגמאות כבר בסריקה הבאה, והכללים מתעדכנים פעם ביום\./g,
+     "Active votes: 👍 $1 · 👎 $2. A new vote is used from the next scan; the rules are rewritten once a day."],
+    [/ · מתוך (\d+) סימונים/g, " · from $1 votes"], [/📋 מניות במעקב \((\d+)\)/g, "📋 Tracked stocks ($1)"]
+  ];
+  var TR_KEYS = Object.keys(TR).filter(function (k) { return k.trim().length >= 4; }).sort(function (a, b) { return b.length - a.length; });
+  var HEB = /[\u0590-\u05FF]/;
+  function tr(s) {
+    if (!EN || !s || !HEB.test(s)) return s;
+    var k = s.trim(); if (TR[k] != null) return s.replace(k, TR[k]);
+    var out = s;
+    TR_RE.forEach(function (p) { out = out.replace(p[0], p[1]); });
+    if (!HEB.test(out)) return out;
+    for (var i = 0; i < TR_KEYS.length && HEB.test(out); i++) if (out.indexOf(TR_KEYS[i]) !== -1) out = out.split(TR_KEYS[i]).join(TR[TR_KEYS[i]]);
+    return out;
+  }
+  var SKIP = ".wa-live-title,.wa-live-brief,.wa-vote-why,.bz-rule,.wa-contact-name,.bz-noi18n,script,style";
+  function trNode(root) {
+    if (!EN || !root) return;
+    if (root.nodeType === 3) { if (root.parentNode && !(root.parentNode.closest && root.parentNode.closest(SKIP))) { var v = tr(root.nodeValue); if (v !== root.nodeValue) root.nodeValue = v; } return; }
+    if (root.nodeType !== 1 || (root.closest && root.closest(SKIP))) return;
+    ["title", "placeholder", "aria-label", "data-status"].forEach(function (a) {
+      var x = root.getAttribute && root.getAttribute(a); if (x && HEB.test(x)) { var y = tr(x); if (y !== x) root.setAttribute(a, y); }
+    });
+    var w = document.createTreeWalker(root, 5, null), n, todo = [];
+    while ((n = w.nextNode())) todo.push(n);
+    todo.forEach(function (n) {
+      if (n.nodeType === 1) { if (n.matches && n.matches(SKIP)) return; ["title", "placeholder", "aria-label", "data-status"].forEach(function (a) {
+        var x = n.getAttribute(a); if (x && HEB.test(x)) { var y = tr(x); if (y !== x) n.setAttribute(a, y); } }); return; }
+      if (!HEB.test(n.nodeValue) || (n.parentNode.closest && n.parentNode.closest(SKIP))) return;
+      var v = tr(n.nodeValue); if (v !== n.nodeValue) n.nodeValue = v;
+    });
+  }
+  if (EN) {
+    document.title = tr(document.title);
+    trNode(document.body);
+    new MutationObserver(function (muts) {
+      muts.forEach(function (m) {
+        if (m.type === "characterData") trNode(m.target);
+        else if (m.type === "attributes") trNode(m.target);
+        else for (var i = 0; i < m.addedNodes.length; i++) trNode(m.addedNodes[i]);
+      });
+    }).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true,
+      attributeFilter: ["title", "placeholder", "aria-label", "data-status"] });
+  }
+  var CAT_EN = { filing: "Filing", earnings: "Earnings", guidance: "Guidance", "m&a": "M&A", analyst: "Analyst rating",
+    regulatory: "Regulatory", legal: "Legal", security: "Security", product: "Product", partnership: "Partnership / contract",
+    management: "Management", capital: "Capital & buybacks", index: "Indices", sector: "Sector & macro", market_chatter: "Market chatter",
+    off_topic: "Not about the company", duplicate: "Duplicate", other: "Other", unscored: "Not rated" };
+  function catLabel(a) { return EN ? (CAT_EN[a.ai_category] || a.ai_category || "") : (a.category_he || ""); }
+  function cleanHead(h) { return String(h || "").replace(/\s+[-–|]\s+[^-–|]{2,40}$/, ""); }
+  function titleOf(a) {
+    if (EN) return a.kind === "sec" ? (a.title_en || a.headline) : cleanHead(a.headline) || a.he || "";
+    return a.he || a.headline || "";
+  }
+  function briefOf(a) { return EN ? (a.brief_en || "") : (a.brief_he || a.brief_en || ""); }
+  function ymd(d) { return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+  var dayFmt = new Intl.DateTimeFormat(EN ? "en-GB" : "he-IL", { day: "numeric", month: "short", year: "numeric" });
+  function fillBrief(art, a) {
+    var box = art.querySelector(".wa-live-brief"); if (box) box.remove();
+    var keep = a.ai_keep === null || a.ai_keep === undefined || a.ai_keep === 1;
+    var text = briefOf(a), ev = a.event_date, note = "";
+    if (ev && a.published) {
+      var pd = new Date(a.published), ed = new Date(ev + "T12:00:00");
+      if (!isNaN(pd) && !isNaN(ed) && ev !== ymd(pd)) {
+        var days = Math.round((pd - ed) / 86400000);
+        note = L("📅 האירוע עצמו: ", "📅 The event itself: ") + dayFmt.format(ed) + (days >= 2 ? L(" (" + days + " ימים לפני הפרסום)", " (" + days + " days before publication)") : "");
+      }
+    }
+    if (!text && !note && !(keep && a.no_text)) return;
+    box = el("div", "wa-live-brief" + (note && (new Date(a.published) - new Date(ev)) / 86400000 >= 2 ? " is-old-event" : ""));
+    if (note) box.appendChild(el("div", "wa-live-event", note));
+    if (text) { var p = el("p", "wa-live-brief-text", text); p.dir = EN || !a.brief_he ? "ltr" : "rtl"; box.appendChild(p); }
+    else if (keep && a.no_text) box.appendChild(el("div", "wa-live-notext", L("אין גישה לטקסט הכתבה · פתחו את המקור", "No access to the article text · open the source")));
+    var anchor = art.querySelector(".wa-live-link") || art.querySelector(".wa-msg-meta");
+    art.insertBefore(box, anchor);
+  }
+  var baseTitle = document.title, lastLiveDate = {}, meta = {};
+  var dateFmt = new Intl.DateTimeFormat(LOC, { day: "numeric", month: "long", year: "numeric" });
+  var timeFmt = new Intl.DateTimeFormat(LOC, { hour: "2-digit", minute: "2-digit" });
+  var pubFmt = new Intl.DateTimeFormat(LOC, { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+  function pubLine(a) {
+    if (!a.published) return null;
+    var d = new Date(a.published); if (isNaN(d)) return null;
+    var h = Math.max(0, (Date.now() - d.getTime()) / 3600000), ago;
+    if (h < 1) ago = "לפני " + Math.max(1, Math.round(h * 60)) + " דקות";
+    else if (h < 48) ago = "לפני " + Math.round(h) + " שעות";
+    else ago = "לפני " + Math.round(h / 24) + " ימים";
+    var box = el("div", "wa-live-pub" + (h > 48 ? " is-old" : ""), "פורסם " + pubFmt.format(d).replace(",", " ·") + " (" + ago + ")");
+    return box;
+  }
+
+  /* ---------------- install as an app ---------------- */
+  var installEvt = null;
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); installEvt = e; showInstallEntry(); });
+  window.addEventListener("appinstalled", function () { installEvt = null; hideInstallEntry(); });
+  function isInstalled() {
+    return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true;
+  }
+  function showInstallEntry() {
+    if (isInstalled()) return;
+    var l = document.getElementById("login-install"); if (l) l.hidden = false;
+    var b = document.getElementById("wa-install-btn"); if (b) b.style.display = "";
+  }
+  function hideInstallEntry() {
+    var l = document.getElementById("login-install"); if (l) l.hidden = true;
+    var b = document.getElementById("wa-install-btn"); if (b) b.style.display = "none";
+  }
+  var navStack = [], navSkip = 0;
+  function navOpen(close) {
+    var e = { close: close }; navStack.push(e);
+    try { history.pushState({ bz: navStack.length }, ""); } catch (x) {}
+    return function () {
+      var i = navStack.indexOf(e); if (i < 0) return;
+      navStack.splice(i, 1); navSkip++; try { history.back(); } catch (x) { navSkip--; }
+    };
+  }
+  window.addEventListener("popstate", function () {
+    if (navSkip > 0) { navSkip--; return; }
+    var e = navStack.pop(); if (e) e.close();
+  });
+  function cardOverlay(card) {
+    var ov = el("div", "wa-install-ov"), done;
+    function close() { if (!ov.parentNode) return; ov.remove(); done(); }
+    done = navOpen(function () { ov.remove(); });
+    ov.addEventListener("click", function (e) { if (e.target === ov) close(); });
+    ov.appendChild(card); document.body.appendChild(ov);
+    return close;
+  }
+  function installHelp() {
+    var ua = navigator.userAgent || "", t, steps;
+    var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    var inApp = /FBAN|FBAV|Instagram|LinkedInApp|Line\/|WhatsApp|GSA\/|Twitter|TikTok|Telegram/i.test(ua);
+    if (inApp) {
+      t = "הדף נפתח בתוך אפליקציה אחרת";
+      steps = ["הדפדפן שבתוך וואטסאפ, ג'ימייל, לינקדאין וכו' לא מאפשר התקנה.",
+               "לחץ על ⋯ או על סמל המצפן, ובחר \"פתיחה בדפדפן\" (Safari או Chrome).",
+               "שם לחץ שוב על כפתור ההתקנה."];
+    } else if (ios) {
+      t = "התקנה באייפון או באייפד";
+      steps = ["לחץ על כפתור השיתוף ⎙ (בספארי: בתחתית המסך. בכרום: בפינה העליונה).",
+               "גלול מטה ובחר \"הוסף למסך הבית\".",
+               "לחץ \"הוסף\". הסמל של תדר יופיע במסך הבית."];
+    } else if (/Android/.test(ua) && /SamsungBrowser/.test(ua)) {
+      t = "התקנה בדפדפן של סמסונג";
+      steps = ["לחץ על התפריט ≡ בתחתית המסך.", "בחר \"הוסף דף אל\" ואז \"מסך הבית\"."];
+    } else if (/Android/.test(ua)) {
+      t = "התקנה באנדרואיד";
+      steps = ["לחץ על התפריט ⋮ בפינה העליונה של Chrome.", "בחר \"התקנת אפליקציה\" או \"הוספה למסך הבית\"."];
+    } else if (/Firefox\//.test(ua)) {
+      t = "פיירפוקס לא תומך בהתקנה";
+      steps = ["פתח את הכתובת הזו ב-Chrome או ב-Edge, היכנס, ולחץ שם על כפתור ההתקנה."];
+    } else if (/Edg\//.test(ua)) {
+      t = "התקנה ב-Edge";
+      steps = ["לחץ על התפריט ⋯ בפינה העליונה.", "בחר \"אפליקציות\" ואז \"התקן אתר זה כאפליקציה\"."];
+    } else if (/Chrome\//.test(ua)) {
+      t = "התקנה ב-Chrome";
+      steps = ["לחץ על סמל ההתקנה בשורת הכתובת (מסך עם חץ), או:", "תפריט ⋮ ← \"העברה, שמירה ושיתוף\" ← \"התקנת הדף כאפליקציה\"."];
+    } else if (/Safari\//.test(ua) && /Macintosh/.test(ua)) {
+      t = "התקנה בספארי במק";
+      steps = ["בתפריט העליון: קובץ ← \"הוסף ל-Dock\"."];
+    } else {
+      t = "התקנה כאפליקציה";
+      steps = ["פתח את הכתובת ב-Chrome, Edge או Safari ובחר בתפריט \"הוספה למסך הבית\" או \"התקנה\"."];
+    }
+    var card = el("div", "wa-install-card");
+    card.appendChild(el("h3", null, t));
+    var ol = el("ol"); steps.forEach(function (s) { ol.appendChild(el("li", null, s)); }); card.appendChild(ol);
+    var x = el("button", "wa-install-close", "הבנתי"); x.type = "button";
+    card.appendChild(x);
+    var close = cardOverlay(card); x.addEventListener("click", close);
+  }
+  function doInstall(ev) {
+    if (ev) ev.preventDefault();
+    if (installEvt) {
+      installEvt.prompt();
+      installEvt.userChoice.finally(function () { installEvt = null; });
+    } else installHelp();
+  }
+  document.addEventListener("click", function (ev) {
+    var l = ev.target.closest && ev.target.closest("#login-install"); if (l) doInstall(ev);
+  });
+  if ("serviceWorker" in navigator) { navigator.serviceWorker.register("sw.js").catch(function () {}); }
+  if (!isInstalled()) setTimeout(showInstallEntry, 0);
+  var store = {
+    get: function (k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+    del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+  };
+  function b64d(s) { return Uint8Array.from(atob(s), function (c) { return c.charCodeAt(0); }); }
+  function b64e(buf) { var s = "", u = new Uint8Array(buf); for (var i = 0; i < u.length; i++) s += String.fromCharCode(u[i]); return btoa(s); }
+  function getJSON(u) {
+    return fetch(u + "?t=" + Date.now(), { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status); return r.json();
+    });
+  }
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+
+  function derive(pw) {
+    return getJSON("crypto.json").then(function (c) {
+      return crypto.subtle.importKey("raw", te.encode(pw), "PBKDF2", false, ["deriveKey"]).then(function (base) {
+        return crypto.subtle.deriveKey({ name: "PBKDF2", salt: b64d(c.salt), iterations: c.iter, hash: "SHA-256" },
+          base, { name: "AES-GCM", length: 256 }, true, ["decrypt"]);
+      });
+    });
+  }
+  function dec(obj) {
+    return crypto.subtle.decrypt({ name: "AES-GCM", iv: b64d(obj.iv) }, key, b64d(obj.ct)).then(function (p) { return td.decode(p); });
+  }
+
+  /* ---------------- login ---------------- */
+  var login = document.getElementById("login"), form = document.getElementById("login-form");
+  var pwInput = document.getElementById("login-pw"), err = document.getElementById("login-err");
+  var remember = document.getElementById("login-remember"), btn = document.getElementById("login-btn");
+
+  function showLogin(msg) { login.hidden = false; err.textContent = msg || ""; btn.disabled = false; pwInput.focus(); }
+
+  form.addEventListener("submit", function (ev) {
+    ev.preventDefault();
+    btn.disabled = true; err.textContent = "פותח...";
+    derive(pwInput.value).then(function (k) {
+      key = k;
+      return unlock().then(function () {
+        if (remember.checked) crypto.subtle.exportKey("raw", k).then(function (raw) { store.set(KEY_STORE, b64e(raw)); });
+      });
+    }).catch(function (e) {
+      key = null;
+      showLogin(e && e.name === "OperationError" ? "סיסמה שגויה" : "לא ניתן לטעון: " + (e && e.message || e));
+    });
+  });
+
+  function unlock() {
+    return getJSON("app.enc").then(dec).then(function (html) {
+      document.getElementById("artifact-root").innerHTML = html;
+      login.hidden = true;
+      if (typeof initWaUI === "function") initWaUI();
+      if (EN) {
+        Array.prototype.forEach.call(document.querySelectorAll(".wa-thread > .wa-date-chip, .wa-thread > article.wa-msg"), function (n) { n.classList.add("bz-arch"); });
+        Array.prototype.forEach.call(document.querySelectorAll(".wa-contact-preview, .wa-contact-time"), function (n) { n.textContent = ""; });
+        trNode(document.body);
+      }
+      document.documentElement.classList.add("bz-lock");
+      watchChatNav();
+      prevSeen = parseInt(store.get(SEEN_STORE) || "0", 10) || 0;
+      setupToolbar();
+      addArbPill();
+      addRetPill();
+      poll();
+      startVotes();
+    });
+  }
+
+  function watchChatNav() {
+    var shell = document.getElementById("wa-shell"); if (!shell || !window.MutationObserver) return;
+    var done = null, narrow = window.matchMedia ? window.matchMedia("(max-width: 820px)") : { matches: true };
+    new MutationObserver(function () {
+      var open = shell.classList.contains("mobile-chat-open");
+      if (open && !done && narrow.matches) {
+        done = navOpen(function () { done = null; shell.classList.remove("mobile-chat-open"); });
+      } else if (!open && done) { var d = done; done = null; d(); }
+    }).observe(shell, { attributes: true, attributeFilter: ["class"] });
+  }
+
+  var saved = store.get(KEY_STORE);
+  if (saved) {
+    crypto.subtle.importKey("raw", b64d(saved), { name: "AES-GCM" }, true, ["decrypt"]).then(function (k) {
+      key = k; return unlock();
+    }).catch(function () { store.del(KEY_STORE); key = null; showLogin(""); });
+  } else { showLogin(""); }
+
+  /* ---------------- toolbar ---------------- */
+  var subtitle, filterCount, scanLink;
+  function setupToolbar() {
+    subtitle = document.querySelector(".wa-app-subtitle");
+    /* the header comes from the encrypted app.enc, which still holds the old name and letter */
+    var brand = document.querySelector(".wa-app-title"); if (brand) brand.textContent = tr("תדר");
+    var shellEl = document.getElementById("wa-shell"); if (shellEl && shellEl.hasAttribute("aria-label")) shellEl.setAttribute("aria-label", tr("תדר"));
+    var logo = document.querySelector(".wa-user-avatar");
+    if (logo) { logo.textContent = ""; var li = el("img"); li.src = "icon-192.png?v=teder"; li.alt = ""; logo.appendChild(li); }
+    var icons = document.querySelector(".wa-sidebar-header .wa-header-icons");
+    if (!icons) return;
+    icons.removeAttribute("aria-hidden"); icons.innerHTML = ""; icons.classList.add("wa-live-tools");
+
+    var fb = el("button", "wa-live-btn"); fb.type = "button"; fb.title = "הצגת ידיעות שה-AI סינן";
+    fb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></svg>';
+    filterCount = el("span", "wa-live-count", "0"); fb.appendChild(filterCount);
+    fb.addEventListener("click", function () {
+      var on = document.body.classList.toggle("show-filtered"); fb.classList.toggle("is-on", on);
+      if (on) openFilterPanel(); else closeFilterPanel();
+    });
+
+    scanLink = el("a", "wa-live-btn"); scanLink.title = "סריקה עכשיו (נפתח ב-GitHub)"; scanLink.target = "_blank"; scanLink.rel = "noopener";
+    scanLink.innerHTML = '<svg viewBox="0 0 24 24"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4z"/></svg>';
+    scanLink.style.display = "none";
+
+    var lo = el("button", "wa-live-btn"); lo.type = "button"; lo.title = "יציאה (שכחת הסיסמה במכשיר)";
+    lo.innerHTML = '<svg viewBox="0 0 24 24"><path d="M10 17l1.4-1.4-2.6-2.6H20v-2H8.8l2.6-2.6L10 7l-5 5zM4 5h8V3H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8v-2H4z"/></svg>';
+    lo.addEventListener("click", function () {
+      if (!confirm("לצאת? בכניסה הבאה תתבקש הסיסמה.")) return;
+      store.del(KEY_STORE); location.reload();
+    });
+    var ib = el("button", "wa-live-btn"); ib.type = "button"; ib.id = "wa-install-btn"; ib.title = "התקנה כאפליקציה";
+    ib.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 16l-5-5 1.4-1.4 2.6 2.6V4h2v8.2l2.6-2.6L17 11zM5 18h14v2H5z"/></svg>';
+    ib.addEventListener("click", doInstall);
+    if (isInstalled()) ib.style.display = "none";
+    var lb = el("button", "wa-live-btn wa-learn-btn"); lb.type = "button"; lb.title = "מה המערכת למדה מהסימונים";
+    lb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M9 21h6v-1H9zm3-19a7 7 0 0 0-4 12.7V17a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2.3A7 7 0 0 0 12 2zm2.9 11.1l-.9.6V16h-4v-2.3l-.9-.6A5 5 0 1 1 14.9 13.1z"/></svg>';
+    lb.addEventListener("click", showLearned);
+    var mb = el("button", "wa-live-btn"); mb.type = "button"; mb.title = "ניהול מניות במעקב";
+    mb.innerHTML = '<svg viewBox="0 0 24 24"><path d="M3 6h12v2H3zm0 5h12v2H3zm0 5h8v2H3zm14-3V9h2v4h4v2h-4v4h-2v-4h-4v-2z"/></svg>';
+    mb.addEventListener("click", openManage);
+    icons.appendChild(ib); icons.appendChild(mb); icons.appendChild(lb); icons.appendChild(fb); icons.appendChild(scanLink); icons.appendChild(lo);
+    /* a phone header has room for three buttons: the rest go into the ⋮ menu */
+    [ib, lb, scanLink, lo].forEach(function (x) { x.classList.add("bz-in-menu"); });
+    var more = el("button", "wa-live-btn"); more.type = "button"; more.title = "עוד";
+    more.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg>';
+    icons.appendChild(more);
+    var menu = el("div", "bz-menu"); menu.hidden = true; document.body.appendChild(menu);
+    function closeMenu() { menu.hidden = true; }
+    more.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (!menu.hidden) { closeMenu(); return; }
+      menu.innerHTML = "";
+      var items = [["💡", "מה המערכת למדה מהסימונים", function () { showLearned(); }]];
+      if (!isInstalled()) items.push(["📲", "התקנה כאפליקציה", function () { doInstall(); }]);
+      if (scanLink.getAttribute("href")) items.push(["🔄", "סריקה עכשיו (נפתח ב-GitHub)", function () { window.open(scanLink.href, "_blank", "noopener"); }]);
+      items.push(["🌐", EN ? "עברית" : "English", function () { try { localStorage.setItem("bhz_lang", EN ? "he" : "en"); } catch (x) {} location.reload(); }]);
+      items.push(["🚪", "יציאה (שכחת הסיסמה במכשיר)", function () { lo.click(); }]);
+      items.forEach(function (it) {
+        var b2 = el("button", "bz-menu-item"); b2.type = "button";
+        b2.appendChild(el("span", "bz-menu-ic", it[0])); b2.appendChild(el("span", null, it[1]));
+        b2.addEventListener("click", function () { closeMenu(); it[2](); });
+        menu.appendChild(b2);
+      });
+      var r = more.getBoundingClientRect();
+      menu.style.top = Math.round(r.bottom + 4) + "px";
+      menu.style.left = Math.max(8, Math.round(r.left)) + "px";
+      menu.hidden = false;
+    });
+    document.addEventListener("click", function (e) { if (!menu.hidden && !menu.contains(e.target)) closeMenu(); });
+  }
+
+  function setStatus() {
+    if (!subtitle) return;
+    var parts = [], bad = false;
+    if (meta.last_run) {
+      var t = new Date(meta.last_run), ago = Math.round((Date.now() - t.getTime()) / 60000);
+      if (ago > STALE_MIN) { parts.push("הסריקה האחרונה לפני " + ago + " דק׳"); bad = true; }
+      else parts.push("סריקה אחרונה " + timeFmt.format(t));
+    } else { parts.push("ממתין לסריקה הראשונה"); }
+    var pausedTo = meta.ai_paused_until ? new Date(meta.ai_paused_until) : null;
+    if (pausedTo && pausedTo.getTime() > Date.now()) { parts.push("מכסת AI נוצלה · חוזר ב-" + timeFmt.format(pausedTo)); bad = true; }
+    else if (meta.ai_ok) parts.push("סינון AI פעיל");
+    else if ((meta.ai_fail_streak || 1) < 3) parts.push("ה-AI לא ענה בסריקה האחרונה · ננסה שוב בסריקה הבאה");
+    else { parts.push("AI לא פעיל כבר " + meta.ai_fail_streak + " סריקות"); bad = true; }
+    if (meta.waiting_for_ai) parts.push(meta.waiting_for_ai + " ממתינות לדירוג");
+    if (filteredToday) parts.push("סוננו " + filteredToday);
+    var off = meta.official || {};
+    if (off.broken && off.broken.length) parts.push(off.broken.length + " מקורות רשמיים לא זמינים (" + off.broken.join(", ") + ")");
+    subtitle.textContent = parts.join(" · ");
+    subtitle.title = "מודל: " + (meta.ai_label || "-");
+    subtitle.classList.toggle("is-offline", bad);
+    if (scanLink && meta.repo) { scanLink.href = "https://github.com/" + meta.repo + "/actions/workflows/listen.yml"; scanLink.style.display = ""; }
+  }
+
+  /* ---------------- votes: 👍 / 👎 saved to the repository, learned from once a day ---------------- */
+  function voteBar() {
+    var bar = el("span", "wa-vote");
+    [["1", "👍", "רלוונטי - כזה אני רוצה"], ["-1", "👎", "לא רלוונטי - לא להציג כאלה"]].forEach(function (b) {
+      var x = el("button", "wa-vote-btn", b[1]); x.type = "button"; x.setAttribute("data-v", b[0]); x.title = b[2];
+      bar.appendChild(x);
+    });
+    return bar;
+  }
+  function paintVote(node, v) {
+    node.classList.toggle("is-up", v === 1); node.classList.toggle("is-down", v === -1);
+    var info = voteInfo[node.getAttribute("data-vid")] || {}, tag = node.querySelector(".wa-vote-why");
+    var txt = v ? [REASON_HE[info.r] || "", info.n || ""].filter(Boolean).join(" · ") : "";
+    if (txt && !tag) { tag = el("div", "wa-vote-why"); node.appendChild(tag); }
+    if (tag) { tag.textContent = txt ? (v === 1 ? "👍 " : "👎 ") + txt : ""; tag.hidden = !txt; }
+    var b = node.querySelectorAll(".wa-vote-btn");
+    for (var i = 0; i < b.length; i++) b[i].classList.toggle("is-on", String(v) === b[i].getAttribute("data-v"));
+  }
+  function repaintAll() {
+    var nodes = document.querySelectorAll("[data-vid]");
+    for (var i = 0; i < nodes.length; i++) paintVote(nodes[i], votes[nodes[i].getAttribute("data-vid")] || 0);
+  }
+  function pending() { try { return JSON.parse(store.get(VOTE_STORE) || "{}"); } catch (e) { return {}; } }
+  function savePending(p) { store.set(VOTE_STORE, JSON.stringify(p)); }
+  function gh(method, name, body) {
+    return fetch("https://api.github.com/repos/" + fbAuth.repo + "/actions/variables" + (name ? "/" + name : ""), {
+      method: method, cache: "no-store",
+      headers: { "Accept": "application/vnd.github+json", "Authorization": "Bearer " + fbAuth.token, "X-GitHub-Api-Version": "2022-11-28" },
+      body: body ? JSON.stringify(body) : undefined
+    });
+  }
+  function readRemote() {
+    return gh("GET", "FEEDBACK").then(function (r) {
+      if (r.status === 404) return { exists: false, data: { v: {} } };
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json().then(function (j) {
+        var d; try { d = JSON.parse(j.value || "{}"); } catch (e) { d = {}; }
+        if (!d.v) d.v = {};
+        return { exists: true, data: d };
+      });
+    });
+  }
+  function pv(x) { return (x && typeof x === "object") ? x : { v: x }; }
+  function adopt(data) {
+    votes = {}; voteInfo = {};
+    Object.keys(data.v).forEach(function (id) { var e = data.v[id]; votes[id] = e[0]; voteInfo[id] = { r: e[2] || "", n: e[3] || "" }; });
+    var p = pending(); Object.keys(p).forEach(function (id) { var e = pv(p[id]); votes[id] = e.v; voteInfo[id] = { r: e.r || "", n: e.n || "" }; });
+    repaintAll();
+  }
+  function syncVotes() {
+    if (!fbAuth) return;
+    readRemote().then(function (r) { adopt(r.data); }).catch(function () {});
+  }
+  function flushVotes() {
+    voteTimer = null;
+    var p = pending(), ids = Object.keys(p);
+    if (!fbAuth || !ids.length) return;
+    readRemote().then(function (r) {
+      var stamp = Math.round(Date.now() / 60000);
+      ids.forEach(function (id) {
+        var e = pv(p[id]);
+        if (!e.v) delete r.data.v[id];
+        else r.data.v[id] = (e.r || e.n) ? [e.v, stamp, e.r || "", (e.n || "").slice(0, 200)] : [e.v, stamp];
+      });
+      var keys = Object.keys(r.data.v).sort(function (a, b) { return r.data.v[a][1] - r.data.v[b][1]; });
+      while (keys.length > 1500) delete r.data.v[keys.shift()];
+      var value = JSON.stringify(r.data);
+      while (value.length > 45000 && keys.length) { delete r.data.v[keys.shift()]; value = JSON.stringify(r.data); }
+      var req = r.exists ? gh("PATCH", "FEEDBACK", { name: "FEEDBACK", value: value }) : gh("POST", "", { name: "FEEDBACK", value: value });
+      return req.then(function (res) {
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        var now = pending(); ids.forEach(function (id) { if (JSON.stringify(now[id]) === JSON.stringify(p[id])) delete now[id]; }); savePending(now);
+        adopt(r.data);
+        document.body.classList.remove("votes-unsaved");
+      });
+    }).catch(function () {
+      document.body.classList.add("votes-unsaved");
+      voteTimer = setTimeout(flushVotes, 20000);
+    });
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest && ev.target.closest(".wa-vote-btn"); if (!b) return;
+    ev.preventDefault(); ev.stopPropagation();
+    var host = b.closest("[data-vid]"); if (!host) return;
+    var id = host.getAttribute("data-vid"), v = parseInt(b.getAttribute("data-v"), 10);
+    var cur = votes[id] || 0;
+    if (cur === v) { setVote(id, 0, "", ""); return; }
+    if (v === 1) setVote(id, 1, "", "");
+    openWhy(id, v, host);
+  }, true);
+  document.addEventListener("click", function (ev) {
+    var t = ev.target.closest && ev.target.closest(".wa-vote-why"); if (!t) return;
+    var host = t.closest("[data-vid]"); if (!host) return;
+    var id = host.getAttribute("data-vid"); if (votes[id]) openWhy(id, votes[id], host);
+  });
+  function setVote(id, v, r, n) {
+    votes[id] = v; voteInfo[id] = { r: r, n: n };
+    var p = pending(); p[id] = { v: v, r: r, n: n }; savePending(p);
+    var same = document.querySelectorAll('[data-vid="' + id + '"]');
+    for (var i = 0; i < same.length; i++) paintVote(same[i], v);
+    if (voteTimer) clearTimeout(voteTimer);
+    voteTimer = setTimeout(flushVotes, 1500);
+  }
+
+  /* ---------------- bottom sheet: always fully on screen, rises above the phone keyboard ---------------- */
+  var sheet = null;
+  function openSheet(build, onDismiss) {
+    closeSheet(true);
+    var ov = el("div", "bz-ov"), sh = el("div", "bz-sheet"), body = el("div", "bz-body"), top = el("div", "bz-top");
+    var x = el("button", "bz-x", "✕ סגירה"); x.type = "button"; x.addEventListener("click", function () { closeSheet(); });
+    top.appendChild(el("div", "bz-grab")); top.appendChild(x);
+    sh.appendChild(top); sh.appendChild(body); ov.appendChild(sh);
+    ov.addEventListener("click", function (e) { if (e.target === ov) closeSheet(); });
+    document.body.appendChild(ov);
+    var me = { ov: ov, sh: sh, onDismiss: onDismiss };
+    me.nav = navOpen(function () { if (sheet === me) { sheet = null; ov.remove(); if (onDismiss) onDismiss(); } });
+    sheet = me;
+    build(body);
+    fitSheet();
+    return body;
+  }
+  function closeSheet(silent) {
+    if (!sheet) return;
+    var s = sheet; sheet = null; s.ov.remove(); s.nav();
+    if (!silent && s.onDismiss) s.onDismiss();
+  }
+  function fitSheet() {
+    if (!sheet) return;
+    var vv = window.visualViewport, h = vv ? vv.height : window.innerHeight;
+    var below = vv ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+    sheet.sh.style.bottom = below + "px";
+    sheet.sh.style.maxHeight = Math.max(240, h - 12) + "px";
+  }
+  if (window.visualViewport) { window.visualViewport.addEventListener("resize", fitSheet); window.visualViewport.addEventListener("scroll", fitSheet); }
+  window.addEventListener("resize", fitSheet);
+
+  function itemTitle(host) { var t = host.querySelector(".wa-live-title, .wa-frow-title"); return t ? t.textContent : ""; }
+  function openWhy(id, v, host) {
+    var info = voteInfo[id] || {}, same = votes[id] === v, chosen = same ? (info.r || "") : "";
+    if (v === -1) host.classList.add("is-pending-down");
+    openSheet(function (b) {
+      var title = el("div", "bz-title", v === -1 ? "👎 למה הידיעה לא רלוונטית?" : "👍 סימנת שהידיעה רלוונטית");
+      b.appendChild(title);
+      var it = el("div", "bz-item", itemTitle(host)); it.dir = "auto"; b.appendChild(it);
+      var input, save, hint, chips;
+      function valid() { return v === 1 || !!chosen || input.value.trim().length >= 3; }
+      function refresh() { save.classList.toggle("is-disabled", !valid()); if (valid() && hint) hint.classList.remove("is-err"); }
+      if (v === -1) {
+        b.appendChild(el("div", "bz-label", "בחרו סיבה:"));
+        chips = el("div", "bz-chips");
+        REASONS.forEach(function (r) {
+          var c = el("button", "bz-chip" + (chosen === r[0] ? " is-on" : ""), r[1]); c.type = "button";
+          c.addEventListener("click", function () {
+            chosen = (chosen === r[0]) ? "" : r[0];
+            var all = chips.querySelectorAll(".bz-chip"); for (var i = 0; i < all.length; i++) all[i].classList.remove("is-on");
+            if (chosen) c.classList.add("is-on");
+            refresh();
+          });
+          chips.appendChild(c);
+        });
+        b.appendChild(chips);
+      }
+      b.appendChild(el("div", "bz-label bz-label--write", v === -1 ? "✏️ ו/או כתבו במילים שלכם (מומלץ, נותן למערכת הקשר):"
+                                                                     : "✏️ רוצים להסביר למה? (לא חובה)"));
+      input = el("textarea", "bz-note"); input.rows = 2; input.maxLength = 200; input.dir = "auto";
+      input.value = same ? (info.n || "") : "";
+      input.placeholder = v === -1 ? "למשל: בריו טינטו מעניינים אותי רק חוזים מעל חצי מיליארד דולר"
+                                   : "למשל: כל חוזה ממשלתי בתחום הביטחון מעניין אותי";
+      input.addEventListener("input", refresh);
+      input.addEventListener("focus", function () { setTimeout(function () { fitSheet(); input.scrollIntoView({ block: "nearest" }); }, 350); });
+      b.appendChild(input);
+      if (v === -1) { hint = el("div", "bz-hint", "חובה לבחור סיבה או לכתוב כמה מילים. בלי זה הסימון לא יישמר."); b.appendChild(hint); }
+      var row = el("div", "bz-actions");
+      save = el("button", "bz-btn bz-btn--primary", v === -1 ? "שמירת הסימון" : "שמירה עם ההסבר"); save.type = "button";
+      var other = el("button", "bz-btn bz-btn--ghost", v === -1 ? "ביטול" : "דלג, בלי הסבר"); other.type = "button";
+      save.addEventListener("click", function () {
+        if (!valid()) { hint.classList.add("is-err"); return; }
+        setVote(id, v, v === -1 ? chosen : "", input.value.trim());
+        host.classList.remove("is-pending-down");
+        closeSheet(true);
+      });
+      other.addEventListener("click", function () { closeSheet(); });
+      row.appendChild(save); row.appendChild(other); b.appendChild(row);
+      refresh();
+    }, function () { host.classList.remove("is-pending-down"); });
+  }
+
+  /* ---------------- managing the stock list from the app ---------------- */
+  var edits = null;
+  function readVar(name) {
+    return gh("GET", name).then(function (r) {
+      if (r.status === 404) return { exists: false, data: {} };
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.json().then(function (j) { var d; try { d = JSON.parse(j.value || "{}"); } catch (e) { d = {}; } return { exists: true, data: d || {} }; });
+    });
+  }
+  function writeVar(name, exists, data) {
+    var value = JSON.stringify(data);
+    var req = exists ? gh("PATCH", name, { name: name, value: value }) : gh("POST", "", { name: name, value: value });
+    return req.then(function (res) { if (!res.ok) throw new Error("HTTP " + res.status); });
+  }
+  function editStock(t, action, name) {
+    return readVar("WATCHLIST_EDITS").then(function (r) {
+      var d = r.data || {}; d.add = d.add || {}; d.remove = d.remove || {};
+      var now = Math.round(Date.now() / 60000);
+      if (action === "add") { delete d.remove[t]; d.add[t] = { name: name, at: now }; }
+      else if (action === "remove") { delete d.add[t]; d.remove[t] = now; }
+      else { delete d.add[t]; delete d.remove[t]; }
+      return writeVar("WATCHLIST_EDITS", r.exists, d).then(function () { edits = d; applyWatchlist(); return d; });
+    });
+  }
+  function liveList() { return (meta && meta.watchlist) || null; }
+  function applyWatchlist() {
+    var W = liveList(); if (!W) return;
+    var d = edits || {}, rem = d.remove || {}, add = d.add || {}, keep = {};
+    W.forEach(function (w) { if (!rem[w.t]) { keep[w.t] = 1; ensureContact(w.t, w.n); } });
+    Object.keys(add).forEach(function (t) { keep[t] = 1; ensureContact(t, add[t].name || t); });
+    var items = document.querySelectorAll(".wa-contact-item");
+    for (var i = 0; i < items.length; i++) items[i].classList.toggle("bz-removed", !keep[items[i].getAttribute("data-ticker")]);
+  }
+  function ensureContact(t, name) {
+    if (document.querySelector('.wa-contact-item[data-ticker="' + t + '"]')) return;
+    var first = document.querySelector(".wa-contact-item"), firstTh = document.querySelector(".wa-thread");
+    if (!first || !firstTh) return;
+    var li = document.createElement("li");
+    li.className = "wa-contact-item"; li.setAttribute("role", "button"); li.tabIndex = 0;
+    li.setAttribute("data-ticker", t); li.setAttribute("data-name", name); li.setAttribute("data-color", "blue");
+    li.setAttribute("data-status", "נוספה למעקב"); li.setAttribute("data-dyn", "1"); li.setAttribute("data-cat", "");
+    li.innerHTML = '<div class="wa-avatar wa-avatar--blue"></div><div class="wa-contact-body"><div class="wa-contact-top">' +
+      '<span class="wa-contact-name"></span><span class="wa-contact-time"></span></div><div class="wa-contact-bottom">' +
+      '<span class="wa-contact-preview"></span></div></div>';
+    li.querySelector(".wa-avatar").textContent = t;
+    var nm = li.querySelector(".wa-contact-name"); nm.textContent = name + " "; nm.appendChild(el("span", "wa-contact-ticker", t));
+    li.querySelector(".wa-contact-preview").textContent = "נוספה למעקב · עדכונים יופיעו כאן";
+    first.parentNode.insertBefore(li, first);
+    var th = el("div", "wa-thread"); th.setAttribute("data-thread", t); th.setAttribute("data-dyn", "1"); th.setAttribute("hidden", "hidden");
+    th.appendChild(el("div", "wa-encryption-chip", "מניה שנוספה למעקב. עדכונים חדשים יופיעו כאן אחרי סינון AI."));
+    firstTh.parentNode.appendChild(th);
+    li.addEventListener("click", function () { openDynContact(li); });
+  }
+  function openDynContact(li) {
+    var t = li.getAttribute("data-ticker"), i;
+    var items = document.querySelectorAll(".wa-contact-item"); for (i = 0; i < items.length; i++) items[i].classList.toggle("is-selected", items[i] === li);
+    var ths = document.querySelectorAll(".wa-thread");
+    for (i = 0; i < ths.length; i++) { if (ths[i].getAttribute("data-thread") === t) ths[i].removeAttribute("hidden"); else ths[i].setAttribute("hidden", "hidden"); }
+    li.classList.remove("has-unread"); var bd = li.querySelector(".wa-unread-badge"); if (bd) { bd.setAttribute("hidden", "hidden"); bd.style.display = "none"; }
+    var nm = document.getElementById("wa-active-name"); if (nm) nm.textContent = li.getAttribute("data-name") + " (" + t + ")";
+    var st = document.getElementById("wa-active-status"); if (st) st.textContent = li.getAttribute("data-status") || "";
+    var av = document.getElementById("wa-active-avatar"); if (av) { av.textContent = t; av.className = "wa-avatar wa-avatar--blue"; }
+    var shell = document.getElementById("wa-shell"); if (shell) shell.classList.add("mobile-chat-open");
+    var vp = document.getElementById("wa-threads-viewport"); if (vp) vp.scrollTop = vp.scrollHeight;
+  }
+  document.addEventListener("click", function (ev) {
+    var it = ev.target.closest && ev.target.closest(".wa-contact-item");
+    if (!it || it.getAttribute("data-dyn")) return;
+    var dyn = document.querySelectorAll(".wa-thread[data-dyn]"); for (var i = 0; i < dyn.length; i++) dyn[i].setAttribute("hidden", "hidden");
+  }, true);
+  document.addEventListener("input", function (ev) {
+    if (!ev.target || ev.target.id !== "wa-search-input") return;
+    var q = ev.target.value.trim().toLowerCase(), dyn = document.querySelectorAll(".wa-contact-item[data-dyn]");
+    for (var i = 0; i < dyn.length; i++) {
+      var hit = !q || (dyn[i].getAttribute("data-ticker") + " " + dyn[i].getAttribute("data-name")).toLowerCase().indexOf(q) !== -1;
+      dyn[i].style.display = hit ? "" : "none";
+    }
+  });
+  function openManage() {
+    if (!fbAuth) {
+      openSheet(function (b) {
+        b.appendChild(el("div", "bz-title", "📋 ניהול מניות"));
+        b.appendChild(el("p", "bz-text", "ניהול המניות מהאפליקציה דורש את מפתח הסימונים (FEEDBACK_TOKEN) בהגדרות המאגר."));
+        var x = el("button", "bz-btn bz-btn--primary", "סגירה"); x.type = "button"; x.addEventListener("click", function () { closeSheet(); }); b.appendChild(x);
+      });
+      return;
+    }
+    openSheet(function (b) {
+      var title = el("div", "bz-title", "📋 מניות במעקב"); b.appendChild(title);
+      b.appendChild(el("div", "bz-label", "➕ הוספת מניה"));
+      var form = el("div", "bz-add");
+      var ti = el("input", "bz-in bz-in--ticker"); ti.placeholder = "NVDA"; ti.maxLength = 10; ti.dir = "ltr";
+      ti.setAttribute("autocapitalize", "characters"); ti.setAttribute("autocomplete", "off");
+      var ni = el("input", "bz-in"); ni.placeholder = "NVIDIA"; ni.maxLength = 60; ni.dir = "ltr"; ni.setAttribute("autocomplete", "off");
+      var add = el("button", "bz-btn bz-btn--primary bz-btn--add", "➕ הוספה למעקב"); add.type = "button";
+      var f1 = el("label", "bz-field"); f1.appendChild(el("span", "bz-field-l", "טיקר")); f1.appendChild(ti);
+      var f2 = el("label", "bz-field"); f2.appendChild(el("span", "bz-field-l", "שם החברה באנגלית")); f2.appendChild(ni);
+      form.appendChild(f1); form.appendChild(f2); form.appendChild(add); b.appendChild(form);
+      var msg = el("div", "bz-hint bz-hint--info", "שם החברה כפי שהוא מופיע בכותרות חדשות. דיווחי SEC נמצאים אוטומטית לפי הטיקר. המעקב מתחיל בסריקה הבאה (עד רבע שעה).");
+      b.appendChild(msg);
+      var list = el("div", "bz-list", "טוען את הרשימה..."); b.appendChild(list);
+      function say(text, err) { msg.textContent = text; msg.classList.toggle("is-err", !!err); }
+      function act(t, action, name, okText) {
+        list.classList.add("is-busy");
+        return editStock(t, action, name).then(function () { say(okText); render(); })
+          .catch(function () { say("השמירה נכשלה. בדקו את החיבור ונסו שוב.", true); })
+          .finally(function () { list.classList.remove("is-busy"); });
+      }
+      add.addEventListener("click", function () {
+        var t = ti.value.trim().toUpperCase().replace(/\s+/g, ""), n = ni.value.trim().replace(/\s+/g, " ");
+        if (!/^[A-Z][A-Z0-9.\-]{0,9}$/.test(t)) { say("טיקר לא תקין. אותיות באנגלית, למשל NVDA או BRK.B.", true); ti.focus(); return; }
+        if (n.length < 2) { say("חסר שם החברה באנגלית, למשל NVIDIA.", true); ni.focus(); return; }
+        var W = liveList() || [];
+        for (var i = 0; i < W.length; i++) if (W[i].t === t && !((edits || {}).remove || {})[t]) { say(t + " כבר במעקב.", true); return; }
+        add.disabled = true;
+        act(t, "add", n, t + " נוספה. המעקב מתחיל בסריקה הבאה (עד רבע שעה).").then(function () { ti.value = ""; ni.value = ""; add.disabled = false; });
+      });
+      function row(t, name, badge, btnText, btnCls, onClick) {
+        var r = el("div", "bz-row");
+        var tx = el("div", "bz-row-tx"); tx.appendChild(el("span", "bz-tic", t)); tx.appendChild(el("span", "bz-nm", name));
+        if (badge) tx.appendChild(el("span", "bz-badge", badge));
+        r.appendChild(tx);
+        var btn = el("button", "bz-mini " + btnCls, btnText); btn.type = "button"; btn.addEventListener("click", onClick); r.appendChild(btn);
+        return r;
+      }
+      function render() {
+        var W = liveList() || [], d = edits || {}, add = d.add || {}, rem = d.remove || {}, inList = {};
+        W.forEach(function (w) { inList[w.t] = w; });
+        list.innerHTML = "";
+        var newOnes = Object.keys(add).filter(function (t) { return !inList[t]; });
+        var current = W.slice().sort(function (a, b2) { return a.t < b2.t ? -1 : 1; });
+        var gone = Object.keys(rem).filter(function (t) { return !inList[t] && !add[t]; });
+        title.textContent = "📋 מניות במעקב (" + (current.length - current.filter(function (w) { return rem[w.t]; }).length + newOnes.length) + ")";
+        newOnes.forEach(function (t) {
+          list.appendChild(row(t, add[t].name, "ממתינה לסריקה", "ביטול", "bz-mini--ghost", function () { act(t, "undo", "", "ההוספה של " + t + " בוטלה."); }));
+        });
+        current.forEach(function (w) {
+          if (rem[w.t]) list.appendChild(row(w.t, w.n, "תוסר בסריקה הבאה", "ביטול", "bz-mini--ghost", function () { act(w.t, "undo", "", w.t + " נשארת במעקב."); }));
+          else list.appendChild(row(w.t, w.n, w.added ? "נוספה מהאפליקציה" : "", "הסרה", "bz-mini--danger", function () {
+            if (!confirm("להסיר את " + w.n + " (" + w.t + ") מהמעקב? ההודעות שלה יוסתרו, ואפשר להחזיר אותה בכל עת.")) return;
+            act(w.t, "remove", "", w.t + " תוסר מהמעקב בסריקה הבאה.");
+          }));
+        });
+        if (gone.length) {
+          list.appendChild(el("div", "bz-label", "הוסרו מהמעקב"));
+          gone.forEach(function (t) { list.appendChild(row(t, "", "", "החזרה", "bz-mini--ghost", function () { act(t, "undo", "", t + " תחזור למעקב בסריקה הבאה."); })); });
+        }
+        if (!W.length) list.appendChild(el("p", "bz-text", "הרשימה תופיע אחרי הסריקה הבאה."));
+      }
+      readVar("WATCHLIST_EDITS").then(function (r) { edits = r.data || {}; render(); })
+        .catch(function () { edits = edits || {}; render(); say("לא הצלחתי לקרוא שינויים קודמים. הרשימה עשויה להיות חלקית.", true); });
+    });
+  }
+  function startVotes() {
+    getJSON("fb.enc").then(dec).then(function (txt) {
+      fbAuth = JSON.parse(txt);
+      document.body.classList.add("votes-on");
+      syncVotes(); flushVotes();
+      readVar("WATCHLIST_EDITS").then(function (r) { edits = r.data || {}; applyWatchlist(); }).catch(function () {});
+      setInterval(syncVotes, 90000);
+    }).catch(function () { fbAuth = null; document.body.classList.remove("votes-on"); });
+  }
+  function showLearned() {
+    var L = (meta && meta.learned) || {}, V = (meta && meta.votes) || {};
+    if (EN && !L.rules_en && meta && meta.learned_en) L.rules_en = meta.learned_en;
+    var card = el("div", "wa-install-card wa-learn-card");
+    card.appendChild(el("h3", null, "מה המערכת למדה מהסימונים שלכם"));
+    if (!document.body.classList.contains("votes-on")) {
+      card.appendChild(el("p", null, "הסימון עוד לא הופעל: חסר מפתח הסימונים (FEEDBACK_TOKEN) בהגדרות המאגר."));
+    } else if (!(EN ? L.rules_en : L.rules_he) || !(EN ? L.rules_en : L.rules_he).length) {
+      card.appendChild(el("p", null, "עוד אין כללים. סמנו 👍 על ידיעות שאתם רוצים ו-👎 על ידיעות מיותרות (גם ברשימת המסוננות). פעם ביום, אחרי לפחות 5 סימונים, המערכת מסכמת מהם כללים ומפעילה אותם בסינון."));
+    } else {
+      var ol = el("ol"); (EN ? L.rules_en : L.rules_he).forEach(function (r) { ol.appendChild(el("li", "bz-rule", r)); }); card.appendChild(ol);
+      var when = L.at ? pubFmt.format(new Date(L.at)).replace(",", " ·") : "";
+      card.appendChild(el("p", "wa-learn-foot", "נלמד לאחרונה: " + when + " · מתוך " + (L.votes_used || 0) + " סימונים"));
+    }
+    card.appendChild(el("p", "wa-learn-foot", "סימונים פעילים: 👍 " + (V.up || 0) + " · 👎 " + (V.down || 0) +
+      ". סימון חדש נכנס לדוגמאות כבר בסריקה הבאה, והכללים מתעדכנים פעם ביום."));
+    var x = el("button", "wa-install-close", "→ חזרה"); x.type = "button";
+    card.appendChild(x);
+    var close = cardOverlay(card); x.addEventListener("click", close);
+  }
+
+  /* ---------------- arbitrage board (no AI: prices from the listener, rendered here) ---------------- */
+  var arbEl = null, arbTimer = null, arbNav = null, arbData = null;
+  var CUR = { ILS: "₪", USD: "$", EUR: "€", GBP: "£", JPY: "¥" };
+  function money(v, cur) {
+    if (v == null) return "-";
+    var d = v >= 1000 ? 0 : 2;
+    var s = new Intl.NumberFormat("en-US", { minimumFractionDigits: d, maximumFractionDigits: d }).format(v);
+    return "\u2066" + (CUR[cur] ? CUR[cur] + s : s + " " + cur) + "\u2069";
+  }
+  function pct(v, plus) { return v == null ? "-" : "\u2066" + ((v > 0 && plus !== false ? "+" : "") + v.toFixed(Math.abs(v) >= 10 ? 1 : 2) + "%") + "\u2069"; }
+  function tone(v, th) { th = th || 0.25; return v == null ? "arb-flat" : (v > th ? "arb-pos" : (v < -th ? "arb-neg" : "arb-flat")); }
+  function median(a) { if (!a.length) return null; var s = a.slice().sort(function (x, y) { return x - y; }), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
+  function clock(iso) { if (!iso) return ""; var d = new Date(iso); var same = d.toDateString() === new Date().toDateString();
+    return (same ? "" : d.getDate() + "." + (d.getMonth() + 1) + " ") + timeFmt.format(d); }
+  var COUNTRY_EN = { "ישראל": "Israel", "טייוואן": "Taiwan", "קוריאה": "Korea", "סין": "China", "הונג קונג": "Hong Kong", "הודו": "India",
+    "אוסטרליה": "Australia", "הולנד": "Netherlands", "גרמניה": "Germany", "צרפת": "France", "שווייץ": "Switzerland", "דנמרק": "Denmark",
+    "שוודיה": "Sweden", "פינלנד": "Finland", "ספרד": "Spain", "איטליה": "Italy", "בלגיה": "Belgium", "בריטניה": "UK", "ברזיל": "Brazil",
+    "מקסיקו": "Mexico", "דרום אפריקה": "South Africa", "קנדה": "Canada" };
+  function cname(r) { return EN ? (r.country_en || COUNTRY_EN[r.country] || r.country) : r.country; }
+  function addArbPill() {
+    var pills = document.querySelector(".wa-pill"); if (!pills || document.querySelector(".wa-pill--arb")) return;
+    var b = el("button", "wa-pill wa-pill--arb", "📊 ארביטראז'"); b.type = "button";
+    b.addEventListener("click", openArb);
+    pills.parentNode.appendChild(b);
+  }
+  function openArb() {
+    if (!arbEl) { arbEl = el("div", "arb"); document.body.appendChild(arbEl); }
+    arbEl.hidden = false;
+    if (!arbNav) arbNav = navOpen(function () { arbNav = null; hideArb(); });
+    renderArb();
+    loadArb();
+    clearInterval(arbTimer); arbTimer = setInterval(loadArb, 90000);
+  }
+  function hideArb() { if (arbEl) arbEl.hidden = true; clearInterval(arbTimer); }
+  function closeArb() { hideArb(); if (arbNav) { var d = arbNav; arbNav = null; d(); } }
+  function loadArb() {
+    getJSON("arb.enc").then(dec).then(function (t) { arbData = JSON.parse(t); if (arbEl && !arbEl.hidden) renderArb(); })
+      .catch(function () { if (!arbData) { arbData = { missing: true }; renderArb(); } });
+  }
+  function groupStats(rows) {
+    var ok = rows.filter(function (r) { return r.gap != null && !r.warn; });
+    var synced = ok.filter(function (r) { return r.synced; });
+    var use = synced.length >= Math.max(2, Math.ceil(ok.length / 2)) ? synced : ok;
+    var devs = ok.filter(function (r) { return r.dev != null; }).map(function (r) { return r.dev; });
+    return { n: ok.length, med: median(use.map(function (r) { return r.gap; })), live: use === synced && synced.length > 0,
+      up: ok.filter(function (r) { return r.gap > 0.25; }).length, down: ok.filter(function (r) { return r.gap < -0.25; }).length,
+      dev: devs.length >= 2 ? median(devs) : null };
+  }
+  function moodText(s, where) {
+    var v = s.dev != null ? s.dev : s.med; if (v == null) return "";
+    var base = s.dev != null ? L(" לעומת הרגיל", " versus normal") : "";
+    if (v > 0.5) return L("📈 משקיעי ארה\"ב אופטימיים יותר מהשוק ב" + where, "📈 US investors are more optimistic than " + where) + base;
+    if (v < -0.5) return L("📉 משקיעי ארה\"ב זהירים יותר מהשוק ב" + where, "📉 US investors are more cautious than " + where) + base;
+    return L("⚖️ אין פער סנטימנט משמעותי", "⚖️ No meaningful sentiment gap") + base;
+  }
+  function statCard(title, s, where) {
+    var c = el("div", "arb-card");
+    c.appendChild(el("div", "arb-card-t", title));
+    c.appendChild(el("div", "arb-big " + tone(s.med), pct(s.med)));
+    c.appendChild(el("div", "arb-line", "פרמיה חציונית בניו יורק · " + (s.live ? "מסחר חופף" : "לפי מחירים אחרונים")));
+    c.appendChild(el("div", "arb-line", "↑ " + s.up + " בפרמיה · ↓ " + s.down + " בדיסקאונט · מתוך " + s.n));
+    if (s.dev != null) c.appendChild(el("div", "arb-line", "לעומת ממוצע 30 יום: " + pct(s.dev)));
+    var m = moodText(s, where); if (m) c.appendChild(el("div", "arb-mood " + tone(s.dev != null ? s.dev : s.med, 0.5), m));
+    return c;
+  }
+  function arbRow(r) {
+    var row = el("div", "arb-row" + (r.warn ? " is-warn" : ""));
+    var nm = el("div", "arb-name", EN ? (r.en || r.id) : r.he); nm.appendChild(el("span", "arb-tic", r.id)); row.appendChild(nm);
+    var g = el("div", "arb-gap");
+    g.appendChild(el("b", tone(r.gap), r.warn ? "?" : pct(r.gap)));
+    g.appendChild(el("small", null, r.dev != null ? "רגיל: " + pct(r.avg30) : (r.gap > 0 ? "פרמיה בארה\"ב" : (r.gap < 0 ? "דיסקאונט בארה\"ב" : ""))));
+    row.appendChild(g);
+    var px = el("div", "arb-px");
+    if (r.warn && r.gap == null) px.textContent = r.warn;
+    else {
+      var home = r.home_cur === "ILS" ? L("ת\"א ", "TLV ") : (cname(r) + " ");
+      [home + money(r.parity_usd, "USD"), "ניו יורק " + money(r.us_price, "USD")]
+        .forEach(function (t, i) { if (i) px.appendChild(document.createTextNode(" · ")); px.appendChild(el("span", null, t)); });
+    }
+    row.appendChild(px);
+    var meta = el("div", "arb-meta");
+    function side(label, live, iso, chg) {
+      var s = el("span"); s.appendChild(el("i", "arb-dot" + (live ? "" : " is-off")));
+      s.appendChild(document.createTextNode(label + ": " + (live ? L("חי", "live") : L("סגירה ", "close ") + clock(iso)) + (chg != null ? " (" + pct(chg) + ")" : "")));
+      return s;
+    }
+    if (r.gap != null) {
+      meta.appendChild(side(r.home_cur === "ILS" ? L("ת\"א", "TLV") : cname(r), r.home_live, r.home_time, r.home_chg));
+      meta.appendChild(side("ניו יורק", r.us_live, r.us_time, r.us_chg));
+      meta.appendChild(el("span", null, "מחיר מקומי: " + money(r.home_price, r.home_cur) + (r.ratio !== 1 ? " · 1 ADR = " + r.ratio + " מניות" : "")));
+      if (r.dev != null) meta.appendChild(el("span", null, "סטייה מהרגיל: " + pct(r.dev)));
+      if (r.warn) meta.appendChild(el("span", null, "⚠️ " + r.warn));
+    }
+    row.appendChild(meta);
+    return row;
+  }
+  var arbQuery = "", arbOpen = {};
+  function filterArb() {
+    if (!arbEl) return;
+    var t = arbQuery.trim().toLowerCase();
+    var rows = arbEl.querySelectorAll(".arb-grp .arb-row");
+    for (var i = 0; i < rows.length; i++) rows[i].hidden = !!t && rows[i].getAttribute("data-q").indexOf(t) < 0;
+    var gs = arbEl.querySelectorAll(".arb-grp");
+    for (var j = 0; j < gs.length; j++) {
+      var any = gs[j].querySelector(".arb-row:not([hidden])");
+      gs[j].hidden = !!t && !any;
+      var k = gs[j].getAttribute("data-g");
+      if (t) { if (any) gs[j].open = true; }
+      else gs[j].open = arbOpen[k] !== undefined ? arbOpen[k] : (k !== "canada" && k !== "otc");
+    }
+  }
+  function renderArb() {
+    if (!arbEl) return;
+    var keepScroll = arbEl.scrollTop, hadFocus = document.activeElement && document.activeElement.classList.contains("arb-search");
+    arbEl.innerHTML = "";
+    var head = el("div", "arb-head"), back = el("button", "arb-back", "→ חזרה"); back.type = "button";
+    back.addEventListener("click", closeArb); head.appendChild(back);
+    var tt = el("div"); tt.appendChild(el("div", "arb-h1", "לוח ארביטראז'"));
+    tt.appendChild(el("div", "arb-sub", arbData && arbData.updated ? "עודכן " + clock(arbData.updated) + (arbData.stale ? " · נתונים אחרונים שנשמרו" : "") : "טוען..."));
+    head.appendChild(tt); arbEl.appendChild(head);
+    var wrap = el("div", "arb-wrap"); arbEl.appendChild(wrap);
+    if (!arbData) { wrap.appendChild(el("div", "arb-empty", "טוען נתונים...")); return; }
+    if (arbData.missing || !arbData.pairs) { wrap.appendChild(el("div", "arb-empty", "הלוח עוד לא נוצר. הוא יופיע אחרי הסריקה הבאה.")); return; }
+    var all = arbData.pairs;
+    all.forEach(function (r) { if (!r.group) r.group = r.country === "ישראל" ? "il" : "europe"; });
+    var isr = all.filter(function (r) { return r.group === "il"; });
+    var world = all.filter(function (r) { return r.group !== "il" && r.group !== "canada" && !r.otc; });
+    var cards = el("div", "arb-cards");
+    cards.appendChild(statCard("🇮🇱 דואליות ישראליות", groupStats(isr), L("ת\"א", "Tel Aviv")));
+    cards.appendChild(statCard("🌍 ענקיות העולם", groupStats(world), L("הבית", "the home markets")));
+    wrap.appendChild(cards);
+    var ok = all.filter(function (r) { return r.gap != null && !r.warn && !r.otc; });
+    var hasDev = ok.filter(function (r) { return r.dev != null; }).length >= 3;
+    var top = ok.filter(function (r) { return r.group !== "canada"; }).sort(function (a, b) { return Math.abs(hasDev ? b.dev : b.gap) - Math.abs(hasDev ? a.dev : a.gap); }).slice(0, 6);
+    if (top.length) {
+      var s1 = el("div", "arb-sec"); s1.appendChild(el("div", "arb-sec-t", hasDev ? "החריגים: הכי רחוקים מהפער הרגיל שלהם" : "הפערים הגדולים כרגע"));
+      var ch = el("div", "arb-chips");
+      top.forEach(function (r) { var v = hasDev ? r.dev : r.gap, c = el("span", "arb-chip"); c.appendChild(document.createTextNode((EN ? (r.en || r.id) : r.he) + " "));
+        c.appendChild(el("b", tone(v), pct(v))); ch.appendChild(c); });
+      s1.appendChild(ch); wrap.appendChild(s1);
+    }
+    var by = {}; ok.forEach(function (r) { var c = cname(r); (by[c] = by[c] || []).push(r.gap); });
+    var rows = Object.keys(by).map(function (k) { return [k, median(by[k]), by[k].length]; }).sort(function (a, b) { return b[1] - a[1]; });
+    if (rows.length) {
+      var s2 = el("div", "arb-sec"); s2.appendChild(el("div", "arb-sec-t", "פילוח לפי מדינה (פער חציוני)"));
+      var bars = el("div", "arb-bars"), maxAbs = Math.max(2, Math.max.apply(null, rows.map(function (r) { return Math.abs(r[1]); })));
+      rows.forEach(function (r) {
+        var line = el("div", "arb-bar"); line.appendChild(el("span", null, r[0] + " (" + r[2] + ")"));
+        var tr = el("div", "arb-track"), f = el("div", "arb-fill"), w = Math.min(50, Math.abs(r[1]) / maxAbs * 50);
+        f.style.width = w + "%"; f.style.background = r[1] >= 0 ? "#25a244" : "#d93a3a";
+        if (r[1] >= 0) f.style.left = "50%"; else f.style.right = "50%";
+        tr.appendChild(f); line.appendChild(tr); line.appendChild(el("span", "arb-num " + tone(r[1]), pct(r[1]))); bars.appendChild(line);
+      });
+      s2.appendChild(bars); wrap.appendChild(s2);
+    }
+    var q = el("input", "arb-search"); q.type = "search"; q.placeholder = "חיפוש מניה (שם או טיקר)"; q.value = arbQuery;
+    q.addEventListener("input", function () { arbQuery = q.value; filterArb(); });
+    wrap.appendChild(q);
+    var listed = function (g) { return function (r) { return r.group === g && !r.otc; }; };
+    [["il", "🇮🇱 ישראל: תל אביב מול ניו יורק", all.filter(listed("il"))],
+     ["asia", "🌏 אסיה ואוסטרליה", all.filter(listed("asia"))],
+     ["europe", "🇪🇺 אירופה", all.filter(listed("europe"))],
+     ["latam", "🌎 אמריקה הלטינית ואפריקה", all.filter(listed("latam"))],
+     ["canada", "🇨🇦 קנדה: אותה מניה בטורונטו, הפער כמעט תמיד קרוב ל-0", all.filter(listed("canada"))],
+     ["otc", "🔸 OTC: נסחרות בארה\"ב רק מחוץ לבורסה, מסחר דליל ופערים רועשים", all.filter(function (r) { return r.otc; })]
+    ].forEach(function (g) {
+      if (!g[2].length) return;
+      var d = el("details", "arb-grp"); d.setAttribute("data-g", g[0]);
+      if (arbOpen[g[0]] !== undefined ? arbOpen[g[0]] : (g[0] !== "canada" && g[0] !== "otc")) d.open = true;
+      d.addEventListener("toggle", function () { if (!arbQuery.trim()) arbOpen[g[0]] = d.open; });
+      var s = el("summary", "arb-group"), okg = g[2].filter(function (r) { return r.gap != null && !r.warn; });
+      var med = median(okg.map(function (r) { return r.gap; }));
+      s.appendChild(el("span", null, g[1] + " (" + g[2].length + ")"));
+      if (med != null) s.appendChild(el("b", "arb-gmed " + tone(med), pct(med)));
+      d.appendChild(s);
+      g[2].slice().sort(function (a, b) { return (b.gap == null ? -999 : b.gap) - (a.gap == null ? -999 : a.gap); })
+        .forEach(function (r) { var n = arbRow(r); n.setAttribute("data-q", (r.he + " " + (r.en || "") + " " + r.id).toLowerCase()); d.appendChild(n); });
+      wrap.appendChild(d);
+    });
+    filterArb();
+    if (EN) wrap.appendChild(el("div", "arb-note", "All in dollars: the home-market price is converted at the current exchange rate and the ADR ratio, and compared with the New York price. " +
+      "A positive gap = New York pays more than the home market (more positive sentiment among US investors). Asian and Indian markets do not overlap with New York, so their gap also includes what happened since they closed: " +
+      "there the key measure is the deviation from the 30-day average. Companies above about $5B. Japan, Norway, Chile and Colombia are missing because Google Finance has no prices for them. " +
+      "OTC and Canadian listings are left out of the summary cards. Data: Google Finance, delayed up to ~20 minutes."));
+    else wrap.appendChild(el("div", "arb-note", "הכול בדולרים: מחיר בורסת הבית מומר לדולר לפי השער העדכני ולפי יחס ה-ADR, ומושווה למחיר בניו יורק. " +
+      "פער חיובי = בניו יורק משלמים יותר מבבורסת הבית (סנטימנט חיובי יותר אצל משקיעי ארה\"ב). במניות אסיה והודו המסחר לא חופף לניו יורק, ולכן הפער כולל גם את מה שקרה מאז הסגירה שם: " +
+      "המדד החשוב בהן הוא הסטייה מהממוצע של 30 יום. חברות מעל כ-5 מיליארד דולר. יפן, נורווגיה, צ'ילה וקולומביה חסרות כי Google Finance לא מספק להן מחירים. " +
+      "חברות OTC וקנדה לא נכנסות לכרטיסי הסיכום למעלה. נתונים: Google Finance, בעיכוב של עד כ-20 דקות."));
+    arbEl.scrollTop = keepScroll;
+    if (hadFocus) { var qi = arbEl.querySelector(".arb-search"); if (qi) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); } }
+  }
+
+  /* ---------------- monthly returns board (prices straight from Twelve Data, no listener involved) ---------------- */
+  // The free Twelve Data key and the saved tickers sit in the RETURNS_TAB repository variable (not public), so every
+  // device gets them. Prices are cached on the device: a saved ticker opens at once and refreshes at most twice a day.
+  var RET_VAR = "RETURNS_TAB", RET_KEY = "bahazana.ret.key", RET_LIST = "bahazana.ret.saved", RET_OPS = "bahazana.ret.pending", RET_DATA = "bahazana.ret.data.";
+  var RET_FRESH_MS = 12 * 3600000, RET_ROWS = 10;
+  var RET_TICKER = /^[A-Z0-9][A-Z0-9.\-]{0,11}$/;
+  var retEl = null, retNav = null, retNow = null, retAll = false, retMsg = null, retBusy = false, retReq = 0, retEditKey = false, retMem = {};
+  function retRead(k, d) { try { return JSON.parse(store.get(k)) || d; } catch (e) { return d; } }
+  function retWrite(k, v) { store.set(k, JSON.stringify(v)); }
+  function retSaved() { var a = retRead(RET_LIST, []); return Array.isArray(a) ? a.filter(function (t) { return RET_TICKER.test(t); }) : []; }
+  function addRetPill() {
+    var pills = document.querySelector(".wa-pill"); if (!pills || document.querySelector(".wa-pill--ret")) return;
+    var b = el("button", "wa-pill wa-pill--ret", L("📅 תשואות", "📅 Returns")); b.type = "button";
+    b.addEventListener("click", openRet);
+    pills.parentNode.appendChild(b);
+  }
+  function openRet() {
+    if (!retEl) { retEl = el("div", "arb ret bz-noi18n"); document.body.appendChild(retEl); }
+    retEl.hidden = false;
+    if (!retNav) retNav = navOpen(function () { retNav = null; retEl.hidden = true; });
+    var saved = retSaved();
+    if (!retNow && saved.length) showRet(saved[0]); else renderRet();
+    syncRet();
+  }
+  function closeRet() { retEl.hidden = true; if (retNav) { var d = retNav; retNav = null; d(); } }
+
+  /* saved list and key: changes are queued on the device and merged into the shared variable */
+  function applyRetOps(list, ops) {
+    list = list.filter(function (t) { return ops[t] !== 0; });
+    Object.keys(ops).forEach(function (t) { if (ops[t] === 1 && list.indexOf(t) < 0) list.push(t); });
+    return list;
+  }
+  function syncRet() {
+    if (!fbAuth) return Promise.resolve();
+    var ops = retRead(RET_OPS, {}), sentKey = ops.key;
+    return readVar(RET_VAR).then(function (r) {
+      var d = r.data || {}, list = applyRetOps(Array.isArray(d.saved) ? d.saved : [], ops.t || {});
+      var k = sentKey || d.key || "", dirty = !!sentKey || Object.keys(ops.t || {}).length > 0;
+      var done = dirty ? writeVar(RET_VAR, r.exists, { key: k, saved: list }) : Promise.resolve();
+      return done.then(function () {
+        var now = retRead(RET_OPS, {}), left = {};  // keep whatever was changed while this was on its way
+        Object.keys(now.t || {}).forEach(function (t) { if ((ops.t || {})[t] !== now.t[t]) left[t] = now.t[t]; });
+        retWrite(RET_OPS, { t: left, key: now.key !== sentKey ? now.key : undefined });
+        var hadKey = !!store.get(RET_KEY), before = JSON.stringify(retSaved());
+        list = applyRetOps(list, left);
+        if (k && !(now.key && now.key !== sentKey)) store.set(RET_KEY, k);
+        retWrite(RET_LIST, list);
+        if (!retEl || retEl.hidden) return;
+        if (!hadKey && k && !retNow && list.length) showRet(list[0]);
+        else if ((!hadKey && k) || before !== JSON.stringify(list)) renderRet();
+      });
+    }).catch(function () {});  // offline or no permission: the device copy still works, and the queue is sent next time
+  }
+  function saveRet(t, on) {
+    var list = retSaved().filter(function (x) { return x !== t; }); if (on) list.push(t);
+    retWrite(RET_LIST, list);
+    if (on && retMem[t]) retWrite(RET_DATA + t, retMem[t]); else if (!on) store.del(RET_DATA + t);
+    var ops = retRead(RET_OPS, {}); ops.t = ops.t || {}; ops.t[t] = on ? 1 : 0; retWrite(RET_OPS, ops);
+    renderRet(); syncRet();
+  }
+
+  /* prices */
+  function retError(j, status, t) {
+    var code = (j && j.code) || status;
+    if (code === 401) return { key: true, text: L("מפתח הנתונים לא תקין. הדביקו אותו שוב.", "The data key is not valid. Paste it again.") };
+    if (code === 429) return { text: L("הגעתם למגבלת השליפות (8 בדקה, 800 ביום). נסו שוב בעוד דקה.", "Request limit reached (8 a minute, 800 a day). Try again in a minute.") };
+    if (code === 403) return { text: L(t + " לא כלולה בתוכנית החינמית של ספק הנתונים.", t + " is not included in the data provider's free plan.") };
+    if (code === 400 || code === 404) return { text: L("לא נמצאו נתונים עבור " + t + ". בדקו את הטיקר (מניות וקרנות סל בארה\"ב).", "No data for " + t + ". Check the ticker (US stocks and ETFs).") };
+    return { text: L("ספק הנתונים לא זמין כרגע. נסו שוב מאוחר יותר.", "The data provider is not available right now. Try again later.") };
+  }
+  function fetchRet(t) {
+    var u = "https://api.twelvedata.com/time_series?interval=1month&outputsize=5000&order=asc&adjust=splits&country=" + encodeURIComponent("United States") +
+      "&symbol=" + encodeURIComponent(t) + "&apikey=" + encodeURIComponent(store.get(RET_KEY) || "");
+    return fetch(u, { cache: "no-store", referrerPolicy: "no-referrer" }).then(function (r) {
+      return r.json().catch(function () { return null; }).then(function (j) {
+        if (!r.ok || !j || j.status === "error" || !Array.isArray(j.values)) throw retError(j, r.ok && j ? 0 : r.status, t);
+        var c = j.values.map(function (v) { return [String(v.datetime).slice(0, 7), parseFloat(v.close)]; })
+          .filter(function (v) { return /^\d{4}-\d{2}$/.test(v[0]) && v[1] > 0; }).sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+        if (c.length < 2) throw { text: L("ל-" + t + " אין עדיין שני חודשי מסחר, ולכן אין תשואה להציג.", t + " does not have two months of trading yet, so there is no return to show.") };
+        return { at: Date.now(), ex: (j.meta && j.meta.exchange) || "", c: c };
+      });
+    }, function () { throw { text: L("אין חיבור לספק הנתונים. בדקו את הרשת ונסו שוב.", "Could not reach the data provider. Check the connection and try again.") }; });
+  }
+  function showRet(t, force) {
+    var id = ++retReq, have = retMem[t] || retRead(RET_DATA + t, null);
+    if (have && Array.isArray(have.c)) retMem[t] = have; else have = null;
+    if (have || t !== retNow) retAll = false;
+    if (have) retNow = t;
+    retMsg = null; retBusy = false;
+    if (!store.get(RET_KEY)) { retNow = t; renderRet(); return; }
+    if (have && !force && Date.now() - have.at < RET_FRESH_MS) { renderRet(); return; }
+    retBusy = true; renderRet();
+    fetchRet(t).then(function (d) {
+      retMem[t] = d;
+      if (retSaved().indexOf(t) >= 0) retWrite(RET_DATA + t, d);
+      if (id !== retReq) return;
+      retNow = t; retBusy = false; renderRet();
+    }).catch(function (e) {
+      if (id !== retReq) return;
+      retBusy = false; if (e && e.key) retEditKey = true;
+      retMsg = (e && e.text) || L("משהו השתבש. נסו שוב.", "Something went wrong. Try again.");
+      renderRet();
+    });
+  }
+
+  /* closes -> { year: { m: [12 returns], y: whole year } } in percent */
+  function retMatrix(c) {
+    var by = {}, out = {}; c.forEach(function (v) { by[v[0]] = v[1]; });
+    var first = c[0], last = c[c.length - 1];
+    c.forEach(function (v) {
+      var y = +v[0].slice(0, 4), m = +v[0].slice(5), p = by[m === 1 ? (y - 1) + "-12" : y + "-" + ("0" + (m - 1)).slice(-2)];
+      var row = out[y] = out[y] || { m: [], y: null };
+      if (p) row.m[m - 1] = (v[1] / p - 1) * 100;
+    });
+    Object.keys(out).forEach(function (y) {
+      var start = by[(y - 1) + "-12"] || (+first[0].slice(0, 4) === +y ? first[1] : null);
+      var end = by[y + "-12"] || (+last[0].slice(0, 4) === +y ? last[1] : null);
+      if (start && end && first[0] !== y + "-12") out[y].y = (end / start - 1) * 100;
+    });
+    return out;
+  }
+  function retTxt(v) { return (v > 0.0499 ? "+" : "") + (Math.abs(v) < 0.05 ? "0.0" : v.toFixed(Math.abs(v) >= 100 ? 0 : 1)) + "%"; }
+  function retCell(v, big) {
+    if (v == null || !isFinite(v)) return el("td", null, "");
+    var a = Math.abs(v), k = big ? 3 : 1, n = a < 3 * k ? 1 : (a < 8 * k ? 2 : 3);
+    return el("td", a < 0.05 ? "ret-z" : (v > 0 ? "ret-g" : "ret-r") + n, retTxt(v));
+  }
+  function retTable(d) {
+    var mx = retMatrix(d.c), years = Object.keys(mx).map(Number).sort(function (a, b) { return b - a; });
+    years = years.filter(function (y) { return mx[y].y != null || mx[y].m.some(function (v) { return v != null; }); });
+    var shown = retAll ? years : years.slice(0, RET_ROWS), last = d.c[d.c.length - 1][0], now = new Date();
+    var open = last === now.getFullYear() + "-" + ("0" + (now.getMonth() + 1)).slice(-2);
+    var mf = new Intl.DateTimeFormat(EN ? "en-US" : "he-IL", { month: "short" });
+    var tb = el("table", "ret-tbl"), h = el("tr"), i;
+    h.appendChild(el("th", null, L("שנה", "Year")));
+    for (i = 0; i < 12; i++) h.appendChild(el("th", null, mf.format(new Date(2024, i, 15))));
+    h.appendChild(el("th", null, L("שנתי", "Year")));
+    var th = el("thead"); th.appendChild(h); tb.appendChild(th);
+    var body = el("tbody"), sum = [], cnt = [];
+    shown.forEach(function (y) {
+      var r = el("tr"), hd = el("th", null, String(y)); hd.scope = "row"; r.appendChild(hd);
+      for (var m = 0; m < 12; m++) {
+        var v = mx[y].m[m], cell = retCell(v), part = open && y === now.getFullYear() && m === now.getMonth();
+        if (part && v != null) { cell.classList.add("ret-part"); cell.title = L("החודש עוד לא הסתיים", "Month in progress"); }
+        else if (v != null) { sum[m] = (sum[m] || 0) + v; cnt[m] = (cnt[m] || 0) + 1; }
+        r.appendChild(cell);
+      }
+      var yc = retCell(mx[y].y, true); yc.classList.add("ret-year"); r.appendChild(yc);
+      body.appendChild(r);
+    });
+    tb.appendChild(body);
+    var ft = el("tfoot"), fr = el("tr"); fr.appendChild(el("th", null, L("ממוצע", "Average")));
+    for (i = 0; i < 12; i++) fr.appendChild(retCell(cnt[i] ? sum[i] / cnt[i] : null));
+    fr.appendChild(el("td")); ft.appendChild(fr); tb.appendChild(ft);
+    return { node: tb, years: years.length, open: open };
+  }
+  function retKeyBox() {
+    var s = el("div", "arb-sec"); s.appendChild(el("div", "arb-sec-t", L("הגדרה חד-פעמית: מפתח נתונים חינמי", "One-time setup: a free data key")));
+    var ol = el("ol", "ret-steps"), li = el("li"), a = el("a", null, L("הירשמו בחינם ב-Twelve Data", "Sign up for free at Twelve Data"));
+    a.href = "https://twelvedata.com/register"; a.target = "_blank"; a.rel = "noopener noreferrer"; li.appendChild(a); ol.appendChild(li);
+    ol.appendChild(el("li", null, L("העתיקו את ה-API key מהחשבון", "Copy the API key from your account")));
+    ol.appendChild(el("li", null, L("הדביקו אותו כאן", "Paste it here"))); s.appendChild(ol);
+    var f = el("form", "ret-form"), q = el("input", "ret-in"), b = el("button", "ret-btn", L("שמירה", "Save"));
+    q.dir = "ltr"; q.placeholder = "API key"; q.setAttribute("aria-label", "API key"); q.autocomplete = "off"; q.spellcheck = false; b.type = "submit";
+    f.appendChild(q); f.appendChild(b);
+    f.addEventListener("submit", function (e) {
+      e.preventDefault(); var v = q.value.trim(); if (!/^[A-Za-z0-9]{16,64}$/.test(v)) { retMsg = L("זה לא נראה כמו מפתח. הוא בנוי מאותיות באנגלית וספרות בלבד.", "This does not look like a key. It has only letters and digits."); renderRet(); return; }
+      store.set(RET_KEY, v); var ops = retRead(RET_OPS, {}); ops.key = v; retWrite(RET_OPS, ops); retEditKey = false; retMsg = null;
+      if (retNow) showRet(retNow, true); else renderRet();
+      syncRet();
+    });
+    s.appendChild(f); return s;
+  }
+  function renderRet() {
+    if (!retEl) return;
+    var top = retEl.scrollTop, old = retEl.querySelector(".ret-in--tic"), typed = old ? old.value : "", focus = old && document.activeElement === old;
+    retEl.innerHTML = "";
+    var head = el("div", "arb-head"), back = el("button", "arb-back", L("→ חזרה", "← Back")); back.type = "button";
+    back.addEventListener("click", closeRet); head.appendChild(back);
+    var tt = el("div"); tt.appendChild(el("div", "arb-h1", L("תשואות חודשיות", "Monthly returns")));
+    tt.appendChild(el("div", "arb-sub", L("מניות וקרנות סל בארה\"ב", "US stocks and ETFs"))); head.appendChild(tt); retEl.appendChild(head);
+    var wrap = el("div", "arb-wrap"); retEl.appendChild(wrap);
+    var hasKey = !!store.get(RET_KEY), saved = retSaved();
+    if (!hasKey || retEditKey) wrap.appendChild(retKeyBox());
+    if (hasKey) {
+      var f = el("form", "ret-form"), q = el("input", "ret-in ret-in--tic"), go = el("button", "ret-btn", L("הצגה", "Show"));
+      if (retEditKey) f.style.marginTop = "10px";
+      q.dir = "ltr"; q.placeholder = L("טיקר, למשל NVDA", "Ticker, e.g. NVDA"); q.setAttribute("aria-label", L("טיקר", "Ticker")); q.maxLength = 12; q.autocomplete = "off"; q.spellcheck = false;
+      q.setAttribute("autocapitalize", "characters"); q.enterKeyHint = "search"; q.value = typed; go.type = "submit"; go.disabled = retBusy;
+      f.appendChild(q); f.appendChild(go); wrap.appendChild(f);
+      f.addEventListener("submit", function (e) {
+        e.preventDefault(); var t = q.value.trim().toUpperCase().replace(/^\$/, "");
+        if (!RET_TICKER.test(t)) { retMsg = L("טיקר לא תקין. אותיות באנגלית, למשל NVDA או BRK.B.", "Not a valid ticker. Use letters, e.g. NVDA or BRK.B."); renderRet(); return; }
+        q.value = ""; q.blur(); showRet(t);
+      });
+    }
+    if (saved.length) {
+      var sv = el("div", "ret-saved"); sv.appendChild(el("span", "ret-saved-t", L("שמורות:", "Saved:")));
+      saved.forEach(function (t) {
+        var c = el("span", "ret-chip" + (t === retNow ? " is-on" : "")), o = el("button", "ret-chip-t", t), x = el("button", "ret-chip-x", "×");
+        o.type = x.type = "button"; x.setAttribute("aria-label", L("הסרת " + t + " מהשמורות", "Remove " + t + " from saved"));
+        o.addEventListener("click", function () { showRet(t); }); x.addEventListener("click", function () { saveRet(t, false); });
+        c.appendChild(o); c.appendChild(x); sv.appendChild(c);
+      });
+      wrap.appendChild(sv);
+    }
+    if (retMsg) { var ms = el("div", "ret-msg is-err", retMsg); ms.setAttribute("role", "alert"); wrap.appendChild(ms); }
+    else if (retBusy) wrap.appendChild(el("div", "ret-msg", L("טוען נתונים...", "Loading...")));
+    var d = retNow && retMem[retNow];
+    if (d) {
+      var s = el("div", "arb-sec"), tp = el("div", "ret-top"), nm = el("div", "ret-name"), t = retNow;
+      var w = (liveList() || []).filter(function (x) { return x.t === t; })[0];
+      nm.appendChild(document.createTextNode(t + (w && w.n ? " · " + w.n : "")));
+      nm.appendChild(el("small", null, [d.ex, L("שינוי באחוזים", "percent change"), L("עודכן ", "updated ") + clock(new Date(d.at).toISOString())].filter(Boolean).join(" · ")));
+      tp.appendChild(nm);
+      var on = saved.indexOf(t) >= 0, sb = el("button", "ret-btn" + (on ? " ret-btn--ghost" : ""), on ? L("★ שמורה", "★ Saved") : L("☆ שמירה", "☆ Save")); sb.type = "button";
+      sb.setAttribute("aria-pressed", String(on)); sb.addEventListener("click", function () { saveRet(t, !on); }); tp.appendChild(sb); s.appendChild(tp);
+      var tbl = retTable(d), sc = el("div", "ret-scroll"); sc.appendChild(tbl.node); s.appendChild(sc);
+      if (tbl.years > RET_ROWS) {
+        var mr = el("button", "ret-btn ret-btn--ghost ret-more", retAll ? L("10 השנים האחרונות", "Last 10 years") : L("כל השנים (" + tbl.years + ")", "All years (" + tbl.years + ")")); mr.type = "button";
+        mr.addEventListener("click", function () { retAll = !retAll; renderRet(); }); s.appendChild(mr);
+      }
+      wrap.appendChild(s);
+      wrap.appendChild(el("div", "arb-note", L("התשואה היא שינוי מחיר הסגירה מסוף חודש לסוף חודש, מתואם לפיצולים, בלי דיבידנדים. ", "Return = change in the closing price from month end to month end, adjusted for splits, without dividends. ") +
+        (tbl.open ? L("תא עם מסגרת מקווקוות: החודש הנוכחי, שעוד לא הסתיים ולא נכלל בממוצע. ", "Dashed cell: the current month, still in progress and left out of the average. ") : "") +
+        L("הממוצע מחושב על השנים שמוצגות. נתונים: Twelve Data.", "The average covers the years shown. Data: Twelve Data.")));
+    } else if (hasKey && !retBusy && !retMsg) wrap.appendChild(el("div", "arb-empty", L("הקלידו טיקר כדי לראות את התשואה בכל חודש.", "Type a ticker to see its return in every month.")));
+    if (hasKey && !retEditKey) {
+      var ck = el("button", "ret-btn ret-btn--ghost ret-more", L("החלפת מפתח הנתונים", "Change the data key")); ck.type = "button"; ck.style.fontWeight = "400"; ck.style.fontSize = "12.5px";
+      ck.addEventListener("click", function () { retEditKey = true; retEl.scrollTop = 0; renderRet(); }); wrap.appendChild(ck);
+    }
+    retEl.scrollTop = top;
+    if (focus && !retBusy) { var nq = retEl.querySelector(".ret-in--tic"); if (nq) nq.focus(); }
+  }
+
+  /* ---------------- filtered panel ---------------- */
+  function openFilterPanel() {
+    if (!filterPanel) {
+      filterPanel = el("div", "wa-fpanel");
+      document.body.appendChild(filterPanel);
+      window.addEventListener("resize", placeFilterPanel);
+    }
+    if (filterPanel.hidden || !filterNav) {
+      filterNav = navOpen(function () {
+        filterNav = null; document.body.classList.remove("show-filtered");
+        var b = document.querySelector(".wa-live-btn.is-on"); if (b) b.classList.remove("is-on");
+        filterPanel.hidden = true;
+      });
+    }
+    filterPanel.hidden = false;
+    placeFilterPanel();
+    renderFilterPanel();
+  }
+  var filterNav = null;
+  function closeFilterPanel() { if (filterPanel) filterPanel.hidden = true; if (filterNav) { var d = filterNav; filterNav = null; d(); } }
+  function placeFilterPanel() {
+    if (!filterPanel) return;
+    var head = document.querySelector(".wa-sidebar-header"), side = document.querySelector(".wa-sidebar") || head;
+    var hr = head ? head.getBoundingClientRect() : { bottom: 64 };
+    var sr = side ? side.getBoundingClientRect() : { left: 0, width: window.innerWidth };
+    filterPanel.style.top = Math.max(0, hr.bottom) + "px";
+    filterPanel.style.left = Math.max(0, sr.left) + "px";
+    filterPanel.style.width = (sr.width || window.innerWidth) + "px";
+  }
+  function renderFilterPanel() {
+    if (!filterPanel) return;
+    filterPanel.innerHTML = "";
+    var items = filteredItems.slice(-200).reverse();
+    var head = el("div", "wa-fpanel-head", "ידיעות שסוננו · " + filteredItems.length + " בסך הכול, מוצגות האחרונות");
+    var back = el("button", "wa-fpanel-back", "חזרה"); back.type = "button";
+    back.addEventListener("click", function () {
+      document.body.classList.remove("show-filtered");
+      var b = document.querySelector(".wa-live-btn.is-on"); if (b) b.classList.remove("is-on");
+      closeFilterPanel();
+    });
+    head.appendChild(back);
+    filterPanel.appendChild(head);
+    if (!items.length) { filterPanel.appendChild(el("div", "wa-fpanel-empty", "אין ידיעות מסוננות")); return; }
+    items.forEach(function (a) {
+      var row = el("div", "wa-frow");
+      var top = el("div", "wa-frow-top");
+      top.appendChild(el("span", "wa-frow-tic", a.ticker || ""));
+      var tag = "סונן · " + (catLabel(a) || a.ai_category || "") + (a.ai_score ? " · " + a.ai_score + "/5" : "");
+      top.appendChild(el("span", "wa-frow-tag", tag));
+      top.appendChild(el("span", "wa-frow-time", timeFmt.format(new Date(a.created_at))));
+      row.appendChild(top);
+      var t = el("div", "wa-frow-title bz-noi18n", EN ? (cleanHead(a.headline) || a.he || "") : (a.he || a.headline || "")); t.dir = "auto"; row.appendChild(t);
+      var fpl = pubLine(a); if (fpl) row.appendChild(fpl);
+      row.setAttribute("data-vid", String(a.id));
+      var vb = voteBar(); vb.classList.add("wa-vote--panel"); row.appendChild(vb);
+      if (votes[a.id] == null && a.vote) votes[a.id] = a.vote;
+      paintVote(row, votes[a.id] || 0);
+      if (a.url && /^https?:\/\//i.test(a.url)) {
+        var ln = el("a", "wa-live-link", "פתיחת המקור ↗"); ln.href = a.url; ln.target = "_blank"; ln.rel = "noopener noreferrer"; row.appendChild(ln);
+      }
+      filterPanel.appendChild(row);
+    });
+  }
+
+  /* ---------------- messages ---------------- */
+  function selectedTicker() { var s = document.querySelector(".wa-contact-item.is-selected"); return s ? s.getAttribute("data-ticker") : null; }
+
+  function bumpContact(a, when, countUnread) {
+    var item = document.querySelector('.wa-contact-item[data-ticker="' + a.ticker + '"]');
+    if (!item) return;
+    var pv = item.querySelector(".wa-contact-preview"); if (pv) pv.textContent = titleOf(a);
+    var tm = item.querySelector(".wa-contact-time"); if (tm) tm.textContent = timeFmt.format(when);
+    item.setAttribute("data-fresh", "true");
+    var cat = item.getAttribute("data-cat") || "";
+    if (cat.indexOf("filings") === -1) item.setAttribute("data-cat", (cat + " filings").trim());
+    item.setAttribute("data-status", "עדכון אחרון " + timeFmt.format(when) + " · " + (catLabel(a) || a.source || ""));
+    if (countUnread && selectedTicker() !== a.ticker) {
+      item.classList.add("has-unread");
+      var badge = item.querySelector(".wa-unread-badge");
+      if (!badge) { badge = el("span", "wa-unread-badge", "0"); item.querySelector(".wa-contact-bottom").appendChild(badge); }
+      var hidden = badge.hasAttribute("hidden") || badge.style.display === "none";
+      badge.textContent = String((hidden ? 0 : (parseInt(badge.textContent, 10) || 0)) + 1);
+      badge.removeAttribute("hidden"); badge.style.display = "";
+      newUnread++;
+    }
+    var list = item.parentNode;
+    if (list && list.firstElementChild !== item) list.insertBefore(item, list.firstElementChild);
+  }
+
+  /* ---------------- share a message (WhatsApp, WhatsApp Business, mail...) ---------------- */
+  var byId = {};
+  function shareBtn() {
+    var b = el("button", "wa-share-btn"); b.type = "button"; b.title = "שיתוף ההודעה";
+    b.innerHTML = '<svg viewBox="0 0 24 24"><path d="M14 9V5l7 7-7 7v-4.1c-5 0-8.5 1.6-11 5.1 1-5 4-10 11-11z"/></svg><span>שיתוף</span>';
+    return b;
+  }
+  function shareText(a) {
+    var c = document.querySelector('.wa-contact-item[data-ticker="' + a.ticker + '"]');
+    var name = c ? c.getAttribute("data-name") : "";
+    var lines = ["📈 " + a.ticker + (name ? " · " + name : ""), "*" + titleOf(a) + "*"];
+    if (briefOf(a)) lines.push(briefOf(a));
+    if (!EN && a.he && a.kind !== "sec" && a.headline) lines.push(a.headline);
+    if (a.event_date) lines.push(L("האירוע עצמו: ", "Event date: ") + dayFmt.format(new Date(a.event_date + "T12:00:00")));
+    var d = a.published || a.created_at;
+    if (d) lines.push(L("פורסם: ", "Published: ") + pubFmt.format(new Date(d)).replace(",", " ·"));
+    if (a.url && /^https?:\/\//i.test(a.url)) lines.push(a.url);
+    return lines.join("\n");
+  }
+  function openWhatsApp(t) { window.open("https://wa.me/?text=" + encodeURIComponent(t), "_blank", "noopener"); }
+  function copyText(t, done) {
+    var ok = function () { done(true); }, bad = function () { done(false); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, bad); else bad();
+  }
+  function shareSheet(t) {
+    openSheet(function (b) {
+      b.appendChild(el("div", "bz-title", "שיתוף ההודעה"));
+      b.appendChild(el("div", "bz-share-pre", t));
+      var acts = el("div", "bz-actions");
+      var wa = el("button", "bz-btn bz-btn--primary", "וואטסאפ"); wa.type = "button";
+      wa.addEventListener("click", function () { closeSheet(true); openWhatsApp(t); });
+      acts.appendChild(wa);
+      if (navigator.share) {
+        var more = el("button", "bz-btn bz-btn--ghost", "וואטסאפ עסקי / אחר"); more.type = "button";
+        more.addEventListener("click", function () { closeSheet(true); navigator.share({ text: t }).catch(function () {}); });
+        acts.appendChild(more);
+      }
+      var cp = el("button", "bz-btn bz-btn--ghost", "העתקת הטקסט"); cp.type = "button";
+      cp.addEventListener("click", function () { copyText(t, function (ok) { cp.textContent = ok ? "הועתק ✓" : "סמנו והעתיקו ידנית"; }); });
+      acts.appendChild(cp);
+      b.appendChild(acts);
+    });
+  }
+  document.addEventListener("click", function (ev) {
+    var b = ev.target.closest && ev.target.closest(".wa-share-btn"); if (!b) return;
+    var host = b.closest("[data-vid]"), a = host && byId[host.getAttribute("data-vid")]; if (!a) return;
+    var t = shareText(a);
+    var phone = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    if (navigator.share && phone) {
+      navigator.share({ text: t }).catch(function (e) { if (!e || e.name !== "AbortError") shareSheet(t); });
+    } else shareSheet(t);
+  });
+
+  function addMessage(a) {
+    var thread = document.querySelector('.wa-thread[data-thread="' + a.ticker + '"]');
+    if (!thread) return;
+    var keep = a.ai_keep === null || a.ai_keep === undefined || a.ai_keep === 1;
+    var when = new Date(a.created_at), day = dateFmt.format(when);
+    if (!keep && when.toDateString() === new Date().toDateString()) filteredToday++;
+    if (keep) {
+      var empty = thread.querySelector(".wa-encryption-chip");
+      if (empty && /אין עדכונים עדיין/.test(empty.textContent)) empty.remove();
+      if (lastLiveDate[a.ticker] !== day) { thread.appendChild(el("div", "wa-date-chip", "עדכונים חיים · " + day)); lastLiveDate[a.ticker] = day; }
+    }
+    var art = el("article", "wa-msg wa-msg--in wa-msg--live" + (keep ? "" : " wa-msg--filtered"));
+    var sender = el("div", "wa-msg-sender" + (a.kind === "sec" ? " wa-msg-sender--filing" : (a.official || a.wire ? " wa-msg-sender--official" : "")));
+    var name = el("span", null, a.kind === "sec" ? "דיווח SEC" : (a.official ? "🏢 הודעה רשמית של החברה" : (a.wire ? "📰 הודעה לעיתונות" : (a.source || "חדשות"))));
+    if (keep) name.appendChild(el("span", "wa-live-dot"));
+    sender.appendChild(name);
+    var tag = catLabel(a) || (a.kind === "sec" ? "SEC EDGAR" : "חדשות");
+    if (a.ai_score) tag += " · " + a.ai_score + "/5";
+    if (!keep) tag = "סונן · " + tag;
+    sender.appendChild(el("span", "wa-msg-tag", tag));
+    art.appendChild(sender);
+    var tt = el("p", "wa-msg-text wa-live-title", titleOf(a)); tt.dir = EN ? "ltr" : (a.he ? "rtl" : "auto"); art.appendChild(tt);
+    var pl = pubLine(a); if (pl) art.appendChild(pl);
+    if (!EN && a.he && a.kind !== "sec") { var en = el("div", "wa-live-en bz-noi18n", a.headline); en.dir = "ltr"; art.appendChild(en); }
+    else if (a.kind === "sec" && (EN ? a.title_en : (a.summary && a.summary !== a.he && !/^פורסם:/.test(a.summary)))) {
+      var sl = el("div", "wa-msg-text wa-live-summary bz-noi18n", EN ? a.headline : a.summary); sl.dir = "auto"; art.appendChild(sl);
+    }
+    if (a.url && /^https?:\/\//i.test(a.url)) {
+      var ln = el("a", "wa-live-link", "פתיחת המקור ↗"); ln.href = a.url; ln.target = "_blank"; ln.rel = "noopener noreferrer"; art.appendChild(ln);
+    }
+    var m = el("div", "wa-msg-meta"); m.appendChild(voteBar()); m.appendChild(shareBtn()); m.appendChild(el("span", null, timeFmt.format(when))); art.appendChild(m);
+    byId[a.id] = a;
+    fillBrief(art, a);
+    art.setAttribute("data-vid", String(a.id));
+    if (votes[a.id] == null && a.vote) votes[a.id] = a.vote;
+    paintVote(art, votes[a.id] || 0);
+    thread.appendChild(art);
+    if (!keep) {
+      if (filterCount) filterCount.textContent = String(parseInt(filterCount.textContent, 10) + 1);
+      filteredItems.push(a);
+      if (filterPanel && !filterPanel.hidden) renderFilterPanel();
+      return;
+    }
+    bumpContact(a, when, a.id > prevSeen);
+    if (!thread.hasAttribute("hidden")) { var vp = document.getElementById("wa-threads-viewport"); if (vp) vp.scrollTop = vp.scrollHeight; }
+  }
+
+  document.addEventListener("click", function (ev) {
+    if (ev.target.closest && ev.target.closest(".wa-contact-item")) { newUnread = 0; document.title = baseTitle; }
+  });
+
+  function poll() {
+    getJSON("alerts.enc").then(dec).then(function (txt) {
+      var d = JSON.parse(txt);
+      meta = d.meta || {};
+      applyWatchlist();
+      (d.alerts || []).forEach(function (a) {
+        if (a.id > lastId) { addMessage(a); lastId = a.id; return; }
+        var old = byId[a.id];
+        if (old && (old.brief_en !== a.brief_en || old.no_text !== a.no_text || old.url !== a.url || old.event_date !== a.event_date)) {
+          byId[a.id] = a;
+          var node = document.querySelector('.wa-thread [data-vid="' + a.id + '"]');
+          if (node) {
+            fillBrief(node, a);
+            var lk = node.querySelector(".wa-live-link"); if (lk && a.url && /^https?:\/\//i.test(a.url)) lk.href = a.url;
+          }
+        }
+      });
+      store.set(SEEN_STORE, String(lastId));
+      firstLoad = false;
+      document.title = newUnread > 0 ? "(" + newUnread + ") " + baseTitle : baseTitle;
+      setStatus();
+    }).catch(function (e) {
+      if (String(e && e.message).indexOf("404") !== -1) { meta = {}; setStatus(); }
+      else if (subtitle) { subtitle.textContent = "לא ניתן לטעון עדכונים · ננסה שוב"; subtitle.classList.add("is-offline"); }
+    }).finally(function () { setTimeout(poll, POLL_MS); });
+  }
+  document.addEventListener("visibilitychange", function () { if (!document.hidden && key) poll(); });
+})();
+</script>
+</body>
+</html>
