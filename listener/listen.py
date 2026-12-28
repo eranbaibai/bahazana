@@ -141,8 +141,7 @@ AI_BASE_URL = env("AI_BASE_URL", "https://generativelanguage.googleapis.com/v1be
 AI_MODEL = env("AI_MODEL", "gemini-flash-lite-latest")
 AI_MIN_SCORE = int(env("AI_MIN_SCORE", "4"))
 MAX_NEWS_AGE_HOURS = int(env("MAX_NEWS_AGE_HOURS", "36"))  # older articles are never shown
-PENDING_HOURS = 6  # news the AI could not rate yet waits this long for a retry, then is dropped
-PAUSED_PENDING_HOURS = 30  # while the daily AI quota is used up, news waits for the next quota day
+PENDING_HOURS = 48  # news the AI could not rate yet waits this long for a retry, then is dropped
 MAX_AI_CALLS_PER_RUN = 6  # at most ~60 items rated per scan; the rest wait for the next scan
 QUOTA_RESET_UTC_HOUR = 8  # Gemini daily quotas reset at midnight Pacific time (08:00 UTC in winter)
 AI_FALLBACK_MODEL = env("AI_FALLBACK_MODEL", "gemini-flash-latest")  # second model, its own free quota
@@ -257,6 +256,16 @@ def _iso(dt: Optional[datetime]) -> Optional[str]:
 RSS_TOP = 3               # the first results of each Google News search are always read
 RSS_DEEP_PER_STOCK = 4    # further down the list: only headlines that name the company and report an event
 RSS_DEEP_PER_SCAN = 20    # over all stocks, to protect the AI quota; what is left out is met again next scan
+WIDE_COVERAGE = 3         # outlets with the same story make it worth rating even without an event word
+EVENT_SEARCH_EVERY = 3    # scans between two event searches of the same stock
+EVENT_QUERY = ('acquisition OR acquire OR earnings OR guidance OR "price target" OR lawsuit OR court OR ban OR antitrust OR regulator OR probe OR '
+               'fine OR deal OR contract OR CEO OR CFO OR layoffs OR recall OR breach OR outage OR launch OR buyback OR billion')
+DEEP_SKIP = re.compile(r"\b(present|participat\w+|speak|appear) (at|in)\b.{0,60}\bconference\b|\bholding history\b|\btokenized\b|"
+                       r"\b(off|sale|deals?) (at|on) amazon\b|\$\d+ off\b|\bon sale\b", re.I)
+# the name the press uses, where it differs from the company's own; general knowledge, not a list of what is followed
+PRESS_NAMES = {"alphabet": "Google", "meta platforms": "Meta", "jpmorgan chase": "JPMorgan",
+               "international business machines": "IBM", "petroleo brasileiro": "Petrobras",
+               "taiwan semiconductor": "TSMC", "berkshire hathaway": "Berkshire", "procter & gamble": "P&G", "general motors": "GM"}
 # a word that marks an event (deal, rating, results, legal, management...). It only decides whether the AI gets to
 # rate a result from further down the list; it never decides what is shown.
 EVENT_WORDS = re.compile(
@@ -265,7 +274,7 @@ EVENT_WORDS = re.compile(
     r"guidance|earnings|revenue|profit|results|contract|awarded|orders?|agreement|deal|partner\w*|"
     r"ceo|cfo|chairman|resign\w*|steps? down|appoint\w*|names? new|layoffs?|job cuts|restructur\w+|"
     r"lawsuit|sues?|sued|probe|investigat\w+|antitrust|ftc|doj|sec|fda|settle\w*|fine[ds]?|ruling|court|bans?|banned|"
-    r"export|tariffs?|recall\w*|breach|hack\w*|outage|strike|halts?|suspend\w*|approv\w+|reject\w*|"
+    r"export|tariffs?|recall\w*|breach|hack\w*|outage|strikes?|halts?|blocks?|limits?|curbs?|guardrails|suspend\w*|approv\w+|reject\w*|"
     r"buyback|repurchase|dividend|offering|bonds?|notes|ipo|index|invest\w*|billion|launch\w*)\b", re.I)
 
 
@@ -564,7 +573,10 @@ class Scan:
         self.stale: Dict[str, int] = {}
         self.fh: Dict[str, int] = {}
         self.deep_total = 0
-        self.catching_up = False
+        self.last_run: Optional[datetime] = None
+        self.round = 0
+        self.sec_failed = 0
+        self.news_failed: List[str] = []  # stocks whose Google News search was refused in this scan
 
     def _fh(self, key: str, n: int = 1) -> None:
         self.fh[key] = self.fh.get(key, 0) + n
@@ -645,13 +657,14 @@ class Scan:
             r = requests.get(f"https://data.sec.gov/submissions/CIK{cik.zfill(10)}.json", headers=SEC_HEADERS, timeout=15)
             if r.status_code != 200:
                 self.errors += 1
+                self.sec_failed += 1
                 return
             rec = r.json().get("filings", {}).get("recent", {})
             forms, dates = rec.get("form", []), rec.get("filingDate", [])
             accs, items, docs = rec.get("accessionNumber", []), rec.get("items", []), rec.get("primaryDocument", [])
             accepted = rec.get("acceptanceDateTime", [])
-            cutoff = (datetime.now(timezone.utc) - timedelta(days=1)).strftime("%Y-%m-%d")
-            watched = {"8-K", "6-K", "10-Q", "10-K", "20-F", "SC 13D", "SC 13G", "SCHEDULE 13D", "SCHEDULE 13G"}
+            cutoff = (datetime.now(timezone.utc) - timedelta(days=4)).strftime("%Y-%m-%d")  # a long weekend without scans is still covered
+            watched = {"8-K", "6-K", "10-Q", "10-K", "20-F", "SC 13D", "SC 13G", "SCHEDULE 13D", "SCHEDULE 13G", "8-K/A", "SC TO-T", "SC 14D9"}
             for i in range(min(100, len(forms))):  # a bank files dozens of notes a day, which would push an 8-K out of a short window
                 if dates[i] < cutoff or forms[i] not in watched:
                     continue
@@ -662,7 +675,7 @@ class Scan:
                 desc = (raw if isinstance(raw, str) else ", ".join(raw)) or "דיווח מיידי"
                 url = f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{acc.replace('-', '')}/{docs[i]}"
                 score, he = sec_rate(forms[i], desc)
-                excerpt = sec_excerpt(cik, acc, docs[i], forms[i]) if forms[i] in ("8-K", "6-K") else ""
+                excerpt = sec_excerpt(cik, acc, docs[i], forms[i]) if forms[i] in ("8-K", "6-K", "8-K/A", "SC TO-T", "SC 14D9") else ""
                 try:
                     pub = datetime.fromisoformat((accepted[i] if i < len(accepted) else "").replace("Z", "+00:00"))
                     pub = pub if pub.tzinfo else pub.replace(tzinfo=timezone.utc)
@@ -674,6 +687,7 @@ class Scan:
                     self.items[-1]["excerpt"] = excerpt
         except (requests.RequestException, ValueError):
             self.errors += 1
+            self.sec_failed += 1
 
     def finnhub(self, ticker: str) -> None:
         today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -690,7 +704,9 @@ class Scan:
             self._fh("articles", len(arts))
             if seed:
                 self._fh("seeded_tickers")
-            for art in arts[:15]:
+            last = self.last_run.timestamp() - 3600 if self.last_run else 0
+            newer = [a for a in arts[15:] if last and str(a.get("datetime") or "").isdigit() and int(a["datetime"]) >= last]
+            for art in arts[:15] + newer[:60]:
                 head = (art.get("headline") or "").strip()
                 aid = str(art.get("id") or art.get("url") or head)
                 try:
@@ -712,21 +728,45 @@ class Scan:
             self._fh(type(exc).__name__)
             self.errors += 1
 
+    def _gnews(self, query: str) -> Optional[list]:
+        """Results of one Google News search; None when it was refused (an empty answer is fine for a quiet stock)."""
+        url = "https://news.google.com/rss/search?" + urllib.parse.urlencode({"q": query, "hl": "en-US", "gl": "US", "ceid": "US:en"})
+        r = _get(url)
+        if r is None:
+            time.sleep(3)
+            r = _get(url)
+        return feedparser.parse(r.content).entries if r is not None else None
+
     def rss(self, ticker: str, name: str) -> None:
-        q = urllib.parse.quote(f'"{name}" OR "{ticker} stock" when:1d')
-        feed = feedparser.parse(f"https://news.google.com/rss/search?q={q}&hl=en-US&gl=US&ceid=US:en")
-        if getattr(feed, "bozo", 0) and not feed.entries:
+        entries = self._gnews(f'"{name}" OR "{ticker} stock" when:1d')
+        if entries is None:
             self.errors += 1
+            self.news_failed.append(ticker)
+            return
+        # A second search, by the short name the press uses, for events only. Needed where the first one overflows
+        # (Google returns 100 at most) or where headlines use another name ("Google" and not "Alphabet"). About every 45 minutes.
+        short = [n for n in _short_names(ticker, name) if n.lower() != name.lower()]
+        if (short or len(entries) >= 95) and (self.round + list(WATCHLIST).index(ticker)) % EVENT_SEARCH_EVERY == 0:
+            who = " OR ".join(f'intitle:"{n}"' for n in (short or [name]))
+            ids = {e.get("id") for e in entries}
+            entries = entries[:100] + [e for e in self._gnews(f"({who}) ({EVENT_QUERY}) when:1d") or [] if e.get("id") not in ids]
         names = _title_names(ticker, name)
+        bodies = [_words(e.get("title", ""), _words(name)) for e in entries]
         deep: List[str] = []
-        for n, e in enumerate(feed.entries[:100]):
+        for n, e in enumerate(entries):
             title, link = e.get("title", "").strip(), e.get("link", "")
             if n >= RSS_TOP:
                 if len(deep) >= RSS_DEEP_PER_STOCK or self.deep_total >= RSS_DEEP_PER_SCAN:
                     break
                 head = re.sub(r"\s+-\s+[^-]{2,60}$", "", title)
-                if not names.search(head) or not EVENT_WORDS.search(head) or \
-                        _is_junk({"headline": title, "source": ""}) or _near_dup(title, deep, name, 0.6):
+                if not names.search(head) or _is_junk({"headline": title, "source": ""}) or DEEP_SKIP.search(head) or \
+                        _rates_another(names, head):
+                    continue
+                # an event by its wording, or a story that several outlets carry whatever its wording is
+                if not EVENT_WORDS.search(head) and sum(1 for b in bodies if len(b) >= 3 and len(bodies[n]) >= 3 and
+                                                        len(b & bodies[n]) / min(len(b), len(bodies[n])) >= 0.6) < WIDE_COVERAGE:
+                    continue
+                if _near_dup(title, deep, name, 0.6):
                     continue
             st = e.get("published_parsed") or e.get("updated_parsed")
             pub = datetime.fromtimestamp(calendar.timegm(st), tz=timezone.utc) if st else None
@@ -738,121 +778,31 @@ class Scan:
             if title and self.is_new(ticker, f"rss:{e.get('id') or link or title}"):
                 self.add(ticker, "news", "News Wire", title, "", link, pub)
                 if n >= RSS_TOP:
-                    if self.catching_up and pub < datetime.now(timezone.utc) - timedelta(hours=3):
-                        self.items[-1]["missed"] = True  # the older version had already passed over it
                     deep.append(title)
                     self.deep_total += 1
-
-
-# ---------------------------------------------------------------------------
-# Catch-up: runs once after this version is installed, a few stocks per scan. Goes back over the last days for
-# relevant news the older version never read, or dropped as a repeat, and marks what passes the AI as "missed".
-# ---------------------------------------------------------------------------
-CATCH_DAYS = 9             # the "seen" list goes back 10 days; earlier than that a repeat could not be recognised
-CATCH_WINDOW_DAYS = 3      # Google News returns at most 100 results per search, so the period is read in parts
-CATCH_STOCKS_PER_SCAN = 3
-CATCH_PER_STOCK = 12       # the most covered stories of each stock
-CATCH_OLD_DUPS = 8         # items the older filter dropped as repeats, judged again
-CATCH_RATE_PER_SCAN = 20   # two AI requests a scan, only after the live news was rated
-CATCH_MAX_DAYS = 4         # gives up on whatever is left after this long
-STRONG_EVENT = re.compile(r"\b(acqui\w+|to buy|merg\w+|takeover|price target|target price|tp|upgrad\w+|downgrad\w+|guidance|"
-                          r"ceo|cfo|ftc|doj|fda|antitrust|contract|buyback|layoffs?|recall\w*|breach|settle\w*|billion)\b", re.I)
-CATCH_NOTE = ("These items are a catch-up: news from the past days that the investor was never shown. Judge each one as of its own "
-              "Published date, not as of today: do not lower a score only because some days have passed.")
-
-
-def _catch_candidates(ticker: str, seen: Dict[str, str], alerts: List[dict], now: datetime) -> Optional[List[dict]]:
-    """Unread stories of one stock, best covered first; None when Google News did not answer."""
-    name = WATCHLIST[ticker]["name"]
-    names, stories = _title_names(ticker, name), []
-    known = lambda e: hashlib.sha256(f"{ticker}:rss:{e.get('id') or e.get('link')}".encode("utf-8")).hexdigest() in seen
-    start = now - timedelta(days=CATCH_DAYS)
-    for w in range(0, CATCH_DAYS, CATCH_WINDOW_DAYS):
-        a, b = start + timedelta(days=w), start + timedelta(days=w + CATCH_WINDOW_DAYS + 1)  # "before" leaves its day out
-        q = urllib.parse.quote(f'"{name}" OR "{ticker} stock" after:{a:%Y-%m-%d} before:{b:%Y-%m-%d}')
-        resp = _get(f"https://news.google.com/rss/search?q={q}&hl=en-US&gl=US&ceid=US:en")
-        if resp is None:
-            return None
-        for e in feedparser.parse(resp.content).entries:
-            title, stamp = (e.get("title") or "").strip(), e.get("published_parsed")
-            head = re.sub(r"\s+-\s+[^-]{2,60}$", "", title)
-            if not stamp or not names.search(head) or not EVENT_WORDS.search(head) or _is_junk({"headline": title, "source": ""}):
-                continue
-            pub = datetime.fromtimestamp(calendar.timegm(stamp), tz=timezone.utc)
-            if not start <= pub <= now:
-                continue
-            story = next((s for s in stories if _near_dup(title, [s["title"]], name, 0.67)), None)
-            if story is None:
-                stories.append({"title": title, "url": e.get("link") or "", "id": e.get("id") or e.get("link"), "pub": pub, "n": 1, "seen": known(e)})
-            else:  # another outlet's version: more coverage, and if any version was read the story was not missed
-                story["n"] += 1
-                story["seen"] = story["seen"] or known(e)
-        time.sleep(0.5)
-    fresh = sorted((s for s in stories if not s["seen"]),
-                   key=lambda s: s["n"] + (3 if STRONG_EVENT.search(s["title"]) else 0), reverse=True)[:CATCH_PER_STOCK]
-    out = []
-    for s in fresh:
-        seen[hashlib.sha256(f"{ticker}:rss:{s['id']}".encode("utf-8")).hexdigest()] = now.isoformat()
-        out.append({"ticker": ticker, "kind": "news", "source": "News Wire", "headline": s["title"], "summary": "",
-                    "url": s["url"], "published": _iso(s["pub"])})
-    shown = [a["headline"] for a in alerts if a["ticker"] == ticker and a.get("ai_keep", 1)]
-    again = [a for a in alerts if a["ticker"] == ticker and a.get("kind") == "news" and not a.get("ai_keep", 1)
-             and a.get("ai_category") == "duplicate" and (a.get("ai_score") == 1 or a.get("he"))
-             and _norm(a["headline"]) not in {_norm(h) for h in shown} and not _same_story(a["headline"], shown, name)]
-    for a in again[-CATCH_OLD_DUPS:]:
-        out.append({k: a.get(k) for k in ("ticker", "kind", "source", "headline", "summary", "url", "published")})
-    for it in out:
-        it.update(missed=True, first_seen=now.isoformat())
-    return out
-
-
-def catch_up(st: dict, seen: Dict[str, str], alerts: List[dict], may_rate: bool) -> List[dict]:
-    """One step of the catch-up. Returns the items rated in this scan; `st` carries the rest to the next one."""
-    now = datetime.now(timezone.utc)
-    if st.get("finished"):
-        return []
-    if not st.get("started"):
-        st.update(started=now.isoformat(), todo=list(WATCHLIST), queue=[], tries={}, found=0, checked=0)
-    if now - datetime.fromisoformat(st["started"]) > timedelta(days=CATCH_MAX_DAYS):
-        st.update(todo=[], queue=[])
-    st["todo"] = [t for t in st["todo"] if t in WATCHLIST]
-    st["queue"] = [q for q in st["queue"] if q["ticker"] in WATCHLIST]
-    if len(st["queue"]) < CATCH_RATE_PER_SCAN:
-        for t in st["todo"][:CATCH_STOCKS_PER_SCAN]:
-            st["todo"].remove(t)
-            found = _catch_candidates(t, seen, alerts, now)
-            if found is None:
-                st["tries"][t] = st["tries"].get(t, 0) + 1
-                if st["tries"][t] < 5:
-                    st["todo"].append(t)  # Google News refused: another scan will ask again
-                else:
-                    st.setdefault("failed", []).append(t)
-                continue
-            st["queue"] += found
-    rated: List[dict] = []
-    if st["queue"] and may_rate:
-        batch, st["queue"] = st["queue"][:CATCH_RATE_PER_SCAN], st["queue"][CATCH_RATE_PER_SCAN:]
-        told: Dict[str, List[str]] = {}
-        for a in reversed(alerts):
-            if a.get("kind") == "news" and a.get("ai_keep", 1):
-                told.setdefault(a["ticker"], []).append(a["headline"])
-        _, left = classify(batch, told, note=CATCH_NOTE)
-        rated = [it for it in batch if it not in left]
-        st["queue"] = left + st["queue"]
-        st["checked"] += len(rated)
-        st["found"] += sum(1 for it in rated if it.get("ai_keep"))
-    if not st["todo"] and not st["queue"]:
-        st["finished"] = now.isoformat()
-    return rated
 
 
 def _title_names(ticker: str, name: str) -> "re.Pattern":
     """How a company is written in a headline: its short name, its aliases, or its ticker in capitals."""
     from youtube import names_for
     names = names_for(ticker, WATCHLIST.get(ticker) or {"name": name})
-    alts = "|".join(re.escape(n) for n in names) or re.escape(name)
+    # a short name is also an ordinary word ("meta", "arm"): it counts only when written with a capital
+    alts = "|".join(re.escape(n) if len(n) <= 5 else f"(?i:{re.escape(n)})" for n in names) or re.escape(name)
     tick = rf"|(?<![A-Za-z0-9]){re.escape(ticker)}(?![A-Za-z0-9])" if len(ticker) >= 3 else ""
-    return re.compile(rf"(?<![A-Za-z0-9])(?i:{alts})(?![A-Za-z0-9]){tick}")
+    return re.compile(rf"(?<![A-Za-z0-9])(?:{alts})(?![A-Za-z0-9]){tick}")
+
+
+def _short_names(ticker: str, name: str) -> List[str]:
+    from youtube import names_for
+    return sorted(names_for(ticker, WATCHLIST.get(ticker) or {"name": name}))
+
+
+def _rates_another(names: "re.Pattern", head: str) -> bool:
+    """A bank named only as the analyst: "JPMorgan raises price target for X"."""
+    m = names.search(head)
+    return bool(m) and bool(re.match(r"('s)?( \w+)? (raises?|cuts?|lowers?|lifts?|trims?|hikes?|upgrades?|downgrades?|initiates?|reiterates?|"
+                                     r"maintains?|keeps?|sets?|adjusts?|starts?|resumes?)\b.{0,60}\b(target|rating|coverage|tp|pt|to (buy|neutral|overweight|underweight|hold|sell))\b",
+                                     head[m.end():], re.I))
 
 
 # ---------------------------------------------------------------------------
@@ -863,6 +813,7 @@ FORM_HE = {
     "10-K": "דוח שנתי 10-K", "20-F": "דוח שנתי 20-F (חברה זרה)",
     "SC 13D": "דיווח החזקה מהותית 13D", "SC 13G": "דיווח החזקה מהותית 13G",
     "SCHEDULE 13D": "דיווח החזקה מהותית 13D", "SCHEDULE 13G": "דיווח החזקה מהותית 13G",
+    "8-K/A": "תיקון לדיווח מיידי 8-K/A", "SC TO-T": "הצעת רכש SC TO-T", "SC 14D9": "עמדת החברה על הצעת רכש SC 14D9",
 }
 ITEM_HE = {
     "1.01": "הסכם מהותי", "1.02": "סיום הסכם מהותי", "1.03": "פשיטת רגל", "2.01": "השלמת רכישה או מכירה",
@@ -890,7 +841,7 @@ def _html_text(raw: str) -> str:
 
 def _filing_body(txt: str, form: str) -> str:
     """The part of a filing that says something: the Item sections of an 8-K, the content after a 6-K cover page."""
-    if form == "8-K":
+    if form in ("8-K", "8-K/A"):
         m = re.search(r"\bItem\s+[1-8]\.\d\d\b", txt, re.I)
         txt = txt[m.start():] if m else txt
     else:
@@ -930,9 +881,9 @@ def sec_rate(form: str, items: str) -> tuple:
     codes = [c.strip() for c in re.split(r"[,\s]+", items or "") if re.match(r"^\d\.\d\d$", c.strip())]
     names = [ITEM_HE[c] for c in codes if c in ITEM_HE and c != "9.01"]
     title = FORM_HE.get(form, form) + (": " + ", ".join(names) if names else "")
-    if form in ("10-Q", "10-K", "20-F", "SC 13D", "SCHEDULE 13D"):
+    if form in ("10-Q", "10-K", "20-F", "SC 13D", "SCHEDULE 13D", "SC TO-T", "SC 14D9"):
         score = 5
-    elif form == "8-K":
+    elif form in ("8-K", "8-K/A"):
         score = 5 if SEC_HIGH & set(codes) else (3 if set(codes) <= {"5.07", "9.01", "3.03", "5.03"} and codes else 4)
     elif form in ("SC 13G", "SCHEDULE 13G"):
         score = 3
@@ -1217,7 +1168,7 @@ def _sec_fallback(it: dict) -> None:
     it.update(ai_score=score, ai_category="filing", ai_keep=1 if score >= min(AI_MIN_SCORE, 4) else 0)
 
 
-def classify(items: List[dict], recent: Dict[str, List[str]], paused: bool = False, note: str = "") -> tuple:
+def classify(items: List[dict], recent: Dict[str, List[str]], paused: bool = False) -> tuple:
     """Rates every item. Returns (stats, unrated) - unrated news waits for the next scan."""
     pending, unrated = [], []
     for it in items:
@@ -1259,7 +1210,7 @@ def classify(items: List[dict], recent: Dict[str, List[str]], paused: bool = Fal
             like = [h for h in had[10:] if any(it["ticker"] == t and _near_dup(it["headline"], [h], WATCHLIST[t]["name"]) for it in chunk)]
             if had:
                 rec.append(f"{t}: " + " || ".join(had[:10] + like[:5]))
-        user = f"TODAY (UTC): {datetime.now(timezone.utc):%Y-%m-%d %H:%M}\n{note}\nITEMS:\n" + "\n".join(lines) + "\n\nRECENT headlines already delivered:\n" + ("\n".join(rec) or "(none)")
+        user = f"TODAY (UTC): {datetime.now(timezone.utc):%Y-%m-%d %H:%M}\n\nITEMS:\n" + "\n".join(lines) + "\n\nRECENT headlines already delivered:\n" + ("\n".join(rec) or "(none)")
         out = ai_call(user, system=SYSTEM_PROMPT + FEEDBACK_BLOCK)
         results = {}
         if out and isinstance(out.get("results"), list):
@@ -1551,7 +1502,6 @@ def main() -> None:
     learned: dict = {}
     cik_cache: Dict[str, str] = {}
     yt_state: dict = {}
-    catch_state: dict = {}
     topic_state: dict = {}
     prev_alerts = args.prev / "alerts.enc"
     if prev_alerts.exists():
@@ -1563,7 +1513,6 @@ def main() -> None:
             learned = payload.get("learned", {})
             cik_cache = payload.get("cik_cache", {})
             yt_state = payload.get("youtube", {})
-            catch_state = payload.get("catch_up", {})
             topic_state = payload.get("topics", {})
         except (InvalidTag, ValueError, KeyError):
             print("Previous alerts could not be decrypted (password or salt changed) - starting fresh.")
@@ -1581,9 +1530,18 @@ def main() -> None:
     if edit_stats.get("added") or edit_stats.get("removed"):
         print(f"watchlist edits: {len(edit_stats['added'])} added, {len(edit_stats['removed'])} removed")
 
+    for m in WATCHLIST.values():
+        for full, press in PRESS_NAMES.items():
+            if m["name"].lower().startswith(full) and f"aka:{press}" not in m["sources"]:
+                m["sources"] = m["sources"] + [f"aka:{press}"]
+
     # scan
     scan = Scan(seen)
-    scan.catching_up = not first_run and not catch_state.get("finished")
+    scan.round = int(prev_meta.get("runs", 0))
+    try:
+        scan.last_run = datetime.fromisoformat(prev_meta["last_run"])
+    except (KeyError, ValueError, TypeError):
+        pass
     t0 = time.time()
     for ticker, meta in WATCHLIST.items():
         try:
@@ -1612,6 +1570,10 @@ def main() -> None:
           f"{yt_stats.get('errors', 0)} errors")
     live = {spec for m in WATCHLIST.values() for spec in m.get("sources", [])}
     sources_state = {k: v for k, v in sources_state.items() if k in live}
+
+    # scans in a row in which each stock's Google News search was refused; shown in the app from the fourth on
+    fails_before = prev_meta.get("news_failed") or {}
+    news_failed = {t: int(fails_before.get(t, 0)) + 1 for t in scan.news_failed}
 
     # classify
     since = (datetime.now(timezone.utc) - timedelta(hours=36)).isoformat()
@@ -1655,11 +1617,10 @@ def main() -> None:
             AI_STATE["exhausted"].add(model)
     paused_until = prev_meta.get("ai_paused_until") or ""
     paused = bool(paused_until) and now_dt.isoformat() < paused_until
-    hold_hours = PAUSED_PENDING_HOURS if (paused or paused_until) else PENDING_HOURS
-    pend_cut = (now_dt - timedelta(hours=hold_hours)).isoformat()
-    retry = [p for p in prev_pending if p.get("first_seen", "") >= pend_cut
-             and not (p.get("published") and _date_problem(datetime.fromisoformat(p["published"])))]
-    dropped = len(prev_pending) - len(retry)
+    pend_cut = (now_dt - timedelta(hours=PENDING_HOURS)).isoformat()
+    # its age was checked when it was found; waiting here must not make it "too old"
+    retry = [p for p in prev_pending if p.get("first_seen", "") >= pend_cut and (p["ticker"] in WATCHLIST or topics.is_topic(p["ticker"]))]
+    dropped = sum(1 for p in prev_pending if p.get("first_seen", "") < pend_cut)
     global FEEDBACK_BLOCK
     vote_stats = apply_votes(alerts, _parse_votes(os.environ.get("FEEDBACK", "")), learned)
     learned_now = False
@@ -1682,25 +1643,14 @@ def main() -> None:
         paused_until = ""
     unrated = unrated[-600:]
     rated = [it for it in retry + scan.items if it not in unrated]
-    if not first_run:
-        try:
-            can_rate = bool(AI_API_KEY) and not paused and not unrated and not AI_STATE["daily_quota"] and not AI_STATE["rate_limited"]
-            if can_rate and AI_STATE["calls"] and not catch_state.get("finished"):
-                time.sleep(15)  # free tiers allow only a few requests per minute
-            was_done = bool(catch_state.get("finished"))
-            rated += catch_up(catch_state, scan.seen, alerts + [it for it in rated if it.get("ai_keep")], can_rate)
-            if catch_state.get("finished") and not was_done and WEBHOOK_URL and catch_state.get("found"):
-                requests.post(WEBHOOK_URL, json={"text": f"תדר: נמצאו {catch_state['found']} ידיעות שהתפספסו. הן מחכות באפליקציה."}, timeout=10)
-        except Exception as exc:  # noqa: BLE001 - the catch-up must never stop the scan
-            print(f"catch-up error: {type(exc).__name__}")
-    # macro and region chats: one more request, after the stocks and the catch-up had theirs
+    # macro and region chats: one more request, after the stocks had theirs
     topic_stats: dict = {}
     try:
         can_rate = bool(AI_API_KEY) and not paused and not AI_STATE["daily_quota"] and not AI_STATE["rate_limited"]
         if can_rate and AI_STATE["calls"]:
             time.sleep(15)  # free tiers allow only a few requests per minute
         found, topic_stats = topics.run(sys.modules[__name__], topic_state, scan, alerts, learned, can_rate,
-                                        busy=bool(catch_state) and not catch_state.get("finished"))
+                                        busy=False)
         rated += found
     except Exception as exc:  # noqa: BLE001 - the topics must never stop the scan
         print(f"topics error: {type(exc).__name__}")
@@ -1740,9 +1690,8 @@ def main() -> None:
 
     meta = {
         "last_run": now, "repo": os.environ.get("GITHUB_REPOSITORY", ""),
-        "runs": int(prev_meta.get("runs", 0)) + 1, "deep_news": scan.deep_total,
-        "catch_up": {"active": bool(catch_state) and not catch_state.get("finished"), "left": len(catch_state.get("todo") or []), "queue": len(catch_state.get("queue") or []),
-                     "checked": catch_state.get("checked", 0), "found": catch_state.get("found", 0), "failed": catch_state.get("failed") or []}, "source_errors": scan.errors, "skipped_by_date": scan.stale, "finnhub": scan.fh if FINNHUB_API_KEY else "no key", "official": official_stats, "youtube": yt_stats,
+        "runs": int(prev_meta.get("runs", 0)) + 1, "deep_news": scan.deep_total, "news_failed": news_failed, "sec_failed": scan.sec_failed,
+        "source_errors": scan.errors, "skipped_by_date": scan.stale, "finnhub": scan.fh if FINNHUB_API_KEY else "no key", "official": official_stats, "youtube": yt_stats,
         "votes": vote_stats, "topics": topic_stats or prev_meta.get("topics"),
         "watchlist": [{"t": t, "n": m["name"], "added": bool(m.get("added")), "sec": bool(m.get("cik"))} for t, m in WATCHLIST.items()], "learned": {"rules_he": learned.get("rules_he") or [], "at": learned.get("at"),
                                          "votes_used": learned.get("votes_used", 0)},
@@ -1758,7 +1707,7 @@ def main() -> None:
         for it in rated:
             if topics.is_topic(it["ticker"]) and (it.get("published") or "") < fresh_cut:
                 continue  # the first scans fill the topic chats with the past day: no alert for those
-            if it.get("ai_keep", 1) and not it.get("missed"):
+            if it.get("ai_keep", 1):
                 text = f"[{topics.label(it['ticker'])}] {it.get('he') or it['headline']}" + (f"\n{it['url']}" if it.get("url") else "")
                 try:
                     requests.post(WEBHOOK_URL, json={"text": text}, timeout=10)
@@ -1770,7 +1719,7 @@ def main() -> None:
         shutil.rmtree(args.out)
     shutil.copytree(args.site, args.out)
     (args.out / "alerts.enc").write_text(json.dumps(encrypt(key, json.dumps({"meta": meta, "alerts": alerts, "pending": unrated, "sources": sources_state, "learned": learned,
-                    "cik_cache": cik_cache, "youtube": yt_state, "catch_up": catch_state, "topics": topic_state}, ensure_ascii=False))))
+                    "cik_cache": cik_cache, "youtube": yt_state, "topics": topic_state}, ensure_ascii=False))))
     (args.out / "state.json").write_text(json.dumps(encrypt(key, json.dumps({"seen": seen}))))
     try:  # the arbitrage board must never stop the news scan
         import arbitrage
