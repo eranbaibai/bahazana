@@ -1434,7 +1434,7 @@ def article_text(it: dict) -> str:
 def _article_text(it: dict) -> str:
     if it.get("kind") == "sec":
         return it.get("excerpt") or ""
-    if it.get("yt"):  # a video: its description is the text (YouTube shares no transcripts)
+    if it.get("yt") or (it.get("fed") and it.get("fh_summary")):  # a video's description, or the text fed.py read
         return it.get("fh_summary") or ""
     url = it.get("url") or ""
     if "news.google.com" in url:

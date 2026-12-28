@@ -1,4 +1,4 @@
-"""Topic chats next to the stock chats: US macro, developed Asia, China, Europe.
+"""Topic chats next to the stock chats: US macro, developed Asia, China, Europe. Official Fed news comes from fed.py.
 
 Every scan reads a few Google News searches, keeps stories from established newsrooms (or ones that several outlets
 carry), and sends the most covered unread ones to the AI in one request. The AI decides whether a story can move the
@@ -100,6 +100,7 @@ A politician repeating a known position is 3 at most; an order, a signature, a v
 A story that is old by its own wording relative to TODAY scores 1.
 affects: tickers from the WATCHLIST that this story directly touches through a channel you could state in one sentence (at most 5, the most affected first). Only tickers that appear in the WATCHLIST. A story that moves the whole market equally gets [].
 duplicate: judge by EVENT, not by wording. True when a RECENT headline, or an earlier item in this list, already told him of the same event, also when the outlet, the angle or a detail differs. False when the event itself moved on: decided, signed, reversed, blocked, a new figure or a new date. A new monthly or weekly release is a new event.
+An item whose Source is "Federal Reserve" is the Fed's own speech, testimony or release; its Excerpt is taken from the text. Score it by what the excerpt says about rates, inflation, the balance sheet or large-bank capital: a new or changed view by the chair is 5, by another governor 4; a rule that materially changes capital for the largest US banks is 4; ceremonial remarks, payments, community and consumer topics are 1-2. Its "he" names the speaker and the main point made.
 he: only when score >= {MIN} and not duplicate and topic is not "none": one natural Hebrew headline (up to ~16 words) that states the fact with its key number. Company names and tickers in English, numbers as digits. Do not add an effect that the headline does not state. Otherwise "".
 Return JSON only."""
 
@@ -213,6 +214,21 @@ def _feedback(core, learned: dict) -> str:
 
 def run(core, state: dict, scan, alerts: List[dict], learned: dict, may_rate: bool, busy: bool) -> tuple:
     """One step. Returns (items to add to the board, stats for the app). `state` is kept, encrypted, between scans."""
+    official, speeches, fed_failed = [], [], None
+    try:  # policy releases are shown even when the AI is out of quota
+        import fed
+        official, speeches, fed_failed = fed.collect(core, state, lambda u: core.seen_hash("@fed", u) in scan.seen,
+                                                     lambda u: scan.is_new("@fed", u))
+    except Exception as exc:  # noqa: BLE001 - the Fed's feeds must never stop the news
+        print(f"fed error: {type(exc).__name__}")
+    print(f"fed: {len(official)} releases, {len(speeches)} to rate, {fed_failed} feeds failed")
+    items, stats = _rate(core, state, scan, alerts + [dict(o, created_at=o["first_seen"]) for o in official], learned, may_rate, busy, speeches)
+    stats["fed_failed"] = fed_failed
+    stats["added"] += len(official)
+    return official + items, stats
+
+
+def _rate(core, state: dict, scan, alerts: List[dict], learned: dict, may_rate: bool, busy: bool, speeches: List[dict]) -> tuple:
     now = datetime.now(timezone.utc)
     since = (now - timedelta(hours=RECENT_HOURS)).isoformat()
     state["rated"] = [r for r in state.get("rated", []) if r["at"] >= since][-800:]
@@ -230,9 +246,9 @@ def run(core, state: dict, scan, alerts: List[dict], learned: dict, may_rate: bo
     fresh = [s for s in stories if not s["seen"] and _worth_rating(s)
              and not any(_same(core, s["title"], h, 0.7) for h in told)]
     stats["waiting"] = len(fresh)
-    if not fresh or (len(fresh) < MIN_BATCH and waited < MAX_WAIT_MIN):
+    if not speeches and (not fresh or (len(fresh) < MIN_BATCH and waited < MAX_WAIT_MIN)):
         return [], stats
-    batch = choose(core, fresh)
+    batch = (speeches[:PER_TOPIC] + choose(core, fresh))[:PER_SCAN]  # the Fed first: a news report of the same speech is then the repeat
 
     recent: Dict[str, List[str]] = {}
     for a in reversed(alerts):
@@ -240,6 +256,7 @@ def run(core, state: dict, scan, alerts: List[dict], learned: dict, may_rate: bo
             recent.setdefault(a["ticker"], []).append(a["headline"])
     user = (f"TODAY (UTC): {now:%Y-%m-%d %H:%M}\n\nWATCHLIST:\n" + "; ".join(f"{t} = {m['name']}" for t, m in core.WATCHLIST.items())
             + "\n\nITEMS:\n" + "\n".join(f"[{n}] Published: {s['pub']:%Y-%m-%d %H:%M} | Headline: {s['title']} | Outlets: {len(s['outlets'])}"
+                                         + (f" | Source: Federal Reserve | Excerpt: {s['text'][:1500]}" if s.get("fed") else "")
                                          for n, s in enumerate(batch))
             + "\n\nRECENT headlines already delivered:\n"
             + ("\n".join(f"{t}: " + " || ".join(h[:20]) for t, h in recent.items()) or "(none)"))
@@ -260,7 +277,7 @@ def run(core, state: dict, scan, alerts: List[dict], learned: dict, may_rate: bo
         if r is None:
             continue
         for key in s["keys"]:
-            scan.is_new("@topics", f"rss:{key}")
+            scan.is_new("@fed", key) if s.get("fed") else scan.is_new("@topics", f"rss:{key}")
         state["rated"].append({"h": s["title"], "at": now.isoformat()})
         try:
             score = max(1, min(5, int(r.get("score", 2))))
@@ -274,6 +291,8 @@ def run(core, state: dict, scan, alerts: List[dict], learned: dict, may_rate: bo
         it = {"ticker": topic, "kind": "news", "source": "News Wire", "headline": s["title"], "summary": "", "url": s["url"],
               "published": s["pub"].isoformat(), "first_seen": now.isoformat(), "ai_score": score, "ai_keep": 1 if keep else 0,
               "ai_category": cat if cat in CATEGORY_HE else "other"}
+        if s.get("fed"):
+            it.update(source="Federal Reserve", fed=True, fh_summary=s["text"])
         he = str(r.get("he") or "").strip()
         if keep and he:
             it["he"] = he[:200]
