@@ -667,6 +667,12 @@ body.votes-unsaved .wa-learn-btn { color:#d93a3a; }
 .miss-tic { font-weight:700; color:#008069; direction:ltr; }
 .miss-title { font-size:15px; line-height:1.45; color:#111b21; margin:3px 0; }
 .miss-tag { background:#fff3c4; color:#7a5d00; border-radius:8px; padding:1px 7px; margin-inline-start:6px; font-size:11px; font-weight:600; }
+/* macro and region chats, pinned above the stocks */
+.wa-avatar--topic { background-color:#0b3335; color:#2ee6a0; }
+.topic-pin { font-size:11px; margin-inline-start:6px; }
+.topic-last { border-bottom:6px solid #f0f2f5; }
+.topic-hits { display:flex; flex-wrap:wrap; align-items:center; gap:5px; margin:4px 0; font-size:12px; color:#667781; }
+.topic-hit { border:1px solid #b6dcd5; background:#eef8f6; color:#008069; border-radius:10px; padding:2px 9px; font:inherit; font-weight:700; direction:ltr; cursor:pointer; }
 .bz-ov { position:fixed; inset:0; z-index:200; background:rgba(11,20,26,.45); }
 .bz-sheet { position:fixed; left:0; right:0; bottom:0; margin:0 auto; max-width:560px; background:#fff; border-radius:16px 16px 0 0;
   box-shadow:0 -8px 30px rgba(0,0,0,.25); overflow-y:auto; direction:rtl; text-align:right; -webkit-overflow-scrolling:touch; }
@@ -1075,7 +1081,9 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
   var CAT_EN = { filing: "Filing", earnings: "Earnings", guidance: "Guidance", "m&a": "M&A", analyst: "Analyst rating",
     regulatory: "Regulatory", legal: "Legal", security: "Security", product: "Product", partnership: "Partnership / contract",
     management: "Management", capital: "Capital & buybacks", index: "Indices", sector: "Sector & macro", market_chatter: "Market chatter",
-    off_topic: "Not about the company", duplicate: "Duplicate", other: "Other", unscored: "Not rated" };
+    off_topic: "Not about the company",
+    rates: "Rates & central banks", inflation: "Inflation", jobs: "Jobs", growth: "Growth", trade: "Trade & tariffs", chips: "Chips & export controls",
+    policy: "Policy & regulation", geopolitics: "Geopolitics", currency: "Currencies", energy: "Energy", markets: "Market moves", duplicate: "Duplicate", other: "Other", unscored: "Not rated" };
   function catLabel(a) { return EN ? (CAT_EN[a.ai_category] || a.ai_category || "") : (a.category_he || ""); }
   function cleanHead(h) { return String(h || "").replace(/\s+[-–|]\s+[^-–|]{2,40}$/, ""); }
   function titleOf(a) {
@@ -1551,7 +1559,8 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
         b.appendChild(el("div", "bz-label", "בחרו סיבה:"));
         chips = el("div", "bz-chips");
         REASONS.forEach(function (r) {
-          var c = el("button", "bz-chip" + (chosen === r[0] ? " is-on" : ""), r[1]); c.type = "button";
+          var topicItem = byId[id] && isTopic(byId[id].ticker);
+          var c = el("button", "bz-chip" + (chosen === r[0] ? " is-on" : ""), topicItem && r[0] === "notabout" ? L("לא משפיע על הבורסה בארה\"ב", "Does not affect US stocks") : r[1]); c.type = "button";
           c.addEventListener("click", function () {
             chosen = (chosen === r[0]) ? "" : r[0];
             var all = chips.querySelectorAll(".bz-chip"); for (var i = 0; i < all.length; i++) all[i].classList.remove("is-on");
@@ -1615,14 +1624,59 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
   function applyWatchlist() {
     var W = liveList(); if (!W) return;
     var d = edits || {}, rem = d.remove || {}, add = d.add || {}, keep = {};
+    applyTopics(keep);
     W.forEach(function (w) { if (!rem[w.t]) { keep[w.t] = 1; ensureContact(w.t, w.n); } });
     Object.keys(add).forEach(function (t) { keep[t] = 1; ensureContact(t, add[t].name || t); });
     var items = document.querySelectorAll(".wa-contact-item");
     for (var i = 0; i < items.length; i++) items[i].classList.toggle("bz-removed", !keep[items[i].getAttribute("data-ticker")]);
   }
+  /* macro and region chats: the list comes with the scan. Their key starts with "@", which no ticker does */
+  function topicList() { return (meta && meta.topics && meta.topics.list) || []; }
+  function isTopic(t) { return String(t || "").charAt(0) === "@"; }
+  function topicName(m) { return EN ? m.en : m.he; }
+  function tkName(t) {
+    if (!isTopic(t)) return t || "";
+    var m = topicList().filter(function (x) { return x.t === t; })[0]; return m ? topicName(m) : t.slice(1);
+  }
+  function applyTopics(keep) {
+    var list = topicList(), prev = null;
+    list.forEach(function (m, i) {
+      keep[m.t] = 1;
+      var li = document.querySelector('.wa-contact-item[data-ticker="' + m.t + '"]');
+      if (!li) {
+        ensureContact(m.t, topicName(m));
+        li = document.querySelector('.wa-contact-item[data-ticker="' + m.t + '"]'); if (!li) return;
+        li.setAttribute("data-topic", m.tag); li.setAttribute("data-status", L("מתעדכן בכל סריקה", "Updates with every scan"));
+        li.setAttribute("data-alt", m.he + " " + m.en);
+        var av = li.querySelector(".wa-avatar"); av.textContent = m.tag; av.className = "wa-avatar wa-avatar--topic";
+        var nm = li.querySelector(".wa-contact-name"); nm.textContent = topicName(m); nm.appendChild(el("span", "topic-pin", "📌"));
+        li.querySelector(".wa-contact-preview").textContent = L("ידיעות שיכולות להשפיע על הבורסה בארה\"ב או על מניות במעקב", "News that can move US stocks or your watchlist");
+        var chip = document.querySelector('.wa-thread[data-thread="' + m.t + '"] .wa-encryption-chip');
+        if (chip) chip.textContent = L("רק ידיעות שיכולות להשפיע על הבורסה בארה\"ב או על מניות במעקב. סימון 👍 ו-👎 מלמד את הסינון של הצ'אטים האלה בנפרד מהמניות.",
+          "Only news that can move US stocks or your watchlist. 👍 and 👎 here teach these chats separately from the stock chats.");
+      }
+      li.classList.toggle("topic-last", i === list.length - 1);
+      if (!prev) { if (li.parentNode.firstElementChild !== li) li.parentNode.insertBefore(li, li.parentNode.firstElementChild); }
+      else if (prev.nextElementSibling !== li) prev.parentNode.insertBefore(li, prev.nextElementSibling);
+      prev = li;
+    });
+  }
+  function firstStock(list) { /* stocks move up only as far as the pinned topics */
+    var n = list.firstElementChild; while (n && n.hasAttribute("data-topic")) n = n.nextElementSibling; return n;
+  }
+  function topicHits(a) {
+    if (!isTopic(a.ticker) || !a.affects || !a.affects.length) return null;
+    var box = el("div", "topic-hits bz-noi18n"); box.appendChild(el("span", null, L("נוגע ל:", "Touches:")));
+    a.affects.forEach(function (t) {
+      var b = el("button", "topic-hit", t); b.type = "button"; b.title = L("מעבר לצ'אט של " + t, "Open the " + t + " chat");
+      b.addEventListener("click", function () { var c = document.querySelector('.wa-contact-item[data-ticker="' + t + '"]'); if (c) c.click(); });
+      box.appendChild(b);
+    });
+    return box;
+  }
   function ensureContact(t, name) {
     if (document.querySelector('.wa-contact-item[data-ticker="' + t + '"]')) return;
-    var first = document.querySelector(".wa-contact-item"), firstTh = document.querySelector(".wa-thread");
+    var first = document.querySelector(".wa-contact-item:not([data-topic])"), firstTh = document.querySelector(".wa-thread");
     if (!first || !firstTh) return;
     var li = document.createElement("li");
     li.className = "wa-contact-item"; li.setAttribute("role", "button"); li.tabIndex = 0;
@@ -1646,22 +1700,23 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     var ths = document.querySelectorAll(".wa-thread");
     for (i = 0; i < ths.length; i++) { if (ths[i].getAttribute("data-thread") === t) ths[i].removeAttribute("hidden"); else ths[i].setAttribute("hidden", "hidden"); }
     li.classList.remove("has-unread"); var bd = li.querySelector(".wa-unread-badge"); if (bd) { bd.setAttribute("hidden", "hidden"); bd.style.display = "none"; }
-    var nm = document.getElementById("wa-active-name"); if (nm) nm.textContent = li.getAttribute("data-name") + " (" + t + ")";
+    var nm = document.getElementById("wa-active-name"); if (nm) nm.textContent = li.getAttribute("data-name") + (isTopic(t) ? "" : " (" + t + ")");
     var st = document.getElementById("wa-active-status"); if (st) st.textContent = li.getAttribute("data-status") || "";
-    var av = document.getElementById("wa-active-avatar"); if (av) { av.textContent = t; av.className = "wa-avatar wa-avatar--blue"; }
+    var av = document.getElementById("wa-active-avatar"); if (av) { av.textContent = li.getAttribute("data-topic") || t; av.className = "wa-avatar wa-avatar--" + (isTopic(t) ? "topic" : "blue"); }
     var shell = document.getElementById("wa-shell"); if (shell) shell.classList.add("mobile-chat-open");
     var vp = document.getElementById("wa-threads-viewport"); if (vp) vp.scrollTop = vp.scrollHeight;
   }
   document.addEventListener("click", function (ev) {
     var it = ev.target.closest && ev.target.closest(".wa-contact-item");
     if (!it || it.getAttribute("data-dyn")) return;
-    var dyn = document.querySelectorAll(".wa-thread[data-dyn]"); for (var i = 0; i < dyn.length; i++) dyn[i].setAttribute("hidden", "hidden");
+    var dyn = document.querySelectorAll(".wa-thread[data-dyn]"), i; for (i = 0; i < dyn.length; i++) dyn[i].setAttribute("hidden", "hidden");
+    var sel = document.querySelectorAll(".wa-contact-item[data-dyn].is-selected"); for (i = 0; i < sel.length; i++) sel[i].classList.remove("is-selected");
   }, true);
   document.addEventListener("input", function (ev) {
     if (!ev.target || ev.target.id !== "wa-search-input") return;
     var q = ev.target.value.trim().toLowerCase(), dyn = document.querySelectorAll(".wa-contact-item[data-dyn]");
     for (var i = 0; i < dyn.length; i++) {
-      var hit = !q || (dyn[i].getAttribute("data-ticker") + " " + dyn[i].getAttribute("data-name")).toLowerCase().indexOf(q) !== -1;
+      var hit = !q || (dyn[i].getAttribute("data-ticker") + " " + dyn[i].getAttribute("data-name") + " " + (dyn[i].getAttribute("data-alt") || "")).toLowerCase().indexOf(q) !== -1;
       dyn[i].style.display = hit ? "" : "none";
     }
   });
@@ -2243,7 +2298,7 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     items.forEach(function (a) {
       var row = el("div", "wa-frow");
       var top = el("div", "wa-frow-top");
-      top.appendChild(el("span", "wa-frow-tic", a.ticker || ""));
+      top.appendChild(el("span", "wa-frow-tic", tkName(a.ticker)));
       var tag = "סונן · " + (catLabel(a) || a.ai_category || "") + (a.ai_score ? " · " + a.ai_score + "/5" : "");
       top.appendChild(el("span", "wa-frow-tag", tag));
       top.appendChild(el("span", "wa-frow-time", timeFmt.format(new Date(a.created_at))));
@@ -2320,7 +2375,7 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
       newUnread++;
     }
     var list = item.parentNode;
-    if (list && list.firstElementChild !== item) list.insertBefore(item, list.firstElementChild);
+    if (list && !isTopic(a.ticker)) { var top = firstStock(list); if (top !== item) list.insertBefore(item, top); }
   }
 
   /* ---------------- share a message (WhatsApp, WhatsApp Business, mail...) ---------------- */
@@ -2333,12 +2388,13 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
   function shareText(a) {
     var c = document.querySelector('.wa-contact-item[data-ticker="' + a.ticker + '"]');
     var name = c ? c.getAttribute("data-name") : "";
-    var lines = ["📈 " + a.ticker + (name ? " · " + name : ""), "*" + titleOf(a) + "*"];
+    var lines = [isTopic(a.ticker) ? "🌍 " + tkName(a.ticker) : "📈 " + a.ticker + (name ? " · " + name : ""), "*" + titleOf(a) + "*"];
     if (briefOf(a)) lines.push(briefOf(a));
     if (!EN && a.he && a.kind !== "sec" && a.headline) lines.push(a.headline);
     if (a.event_date) lines.push(L("האירוע עצמו: ", "Event date: ") + dayFmt.format(new Date(a.event_date + "T12:00:00")));
     var d = a.published || a.created_at;
     if (d) lines.push(L("פורסם: ", "Published: ") + pubFmt.format(new Date(d)).replace(",", " ·"));
+    if (isTopic(a.ticker) && a.affects && a.affects.length) lines.push(L("נוגע ל: ", "Touches: ") + a.affects.join(", "));
     if (a.url && /^https?:\/\//i.test(a.url)) lines.push(a.url);
     return lines.join("\n");
   }
@@ -2407,6 +2463,7 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     if (a.url && /^https?:\/\//i.test(a.url)) {
       var ln = el("a", "wa-live-link", "פתיחת המקור ↗"); ln.href = a.url; ln.target = "_blank"; ln.rel = "noopener noreferrer"; art.appendChild(ln);
     }
+    var hits = topicHits(a); if (hits) art.appendChild(hits);
     var m = el("div", "wa-msg-meta"); m.appendChild(voteBar()); m.appendChild(shareBtn()); m.appendChild(el("span", null, timeFmt.format(when))); art.appendChild(m);
     byId[a.id] = a;
     fillBrief(art, a);
