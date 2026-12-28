@@ -667,6 +667,8 @@ body.votes-unsaved .wa-learn-btn { color:#d93a3a; }
 .miss-tic { font-weight:700; color:#008069; direction:ltr; }
 .miss-title { font-size:15px; line-height:1.45; color:#111b21; margin:3px 0; }
 .miss-tag { background:#fff3c4; color:#7a5d00; border-radius:8px; padding:1px 7px; margin-inline-start:6px; font-size:11px; font-weight:600; }
+.new-ver { position:fixed; z-index:190; left:50%; transform:translateX(-50%); bottom:84px; border:0; border-radius:22px; padding:11px 20px;
+  background:#0b3335; color:#2ee6a0; font:inherit; font-size:14px; font-weight:700; box-shadow:0 4px 18px rgba(0,0,0,.3); cursor:pointer; }
 /* macro and region chats, pinned above the stocks */
 .wa-avatar--topic { background-color:#0b3335; color:#2ee6a0; }
 .topic-pin { font-size:11px; margin-inline-start:6px; }
@@ -1395,6 +1397,8 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     if (meta.catch_up && meta.catch_up.active) parts.push(L("משלים ידיעות שהתפספסו", "Catching up on missed news"));
     var off = meta.official || {};
     if (off.broken && off.broken.length) parts.push(off.broken.length + " מקורות רשמיים לא זמינים (" + off.broken.join(", ") + ")");
+    var tp = meta.topics;
+    if (tp && "fed_failed" in tp && (tp.fed_failed === null || tp.fed_failed > 0)) parts.push(L("אתר הפד לא זמין כרגע", "The Fed's site is unavailable"));
     var yt = meta.youtube;
     if (yt) {
       if (yt.status === "no key") parts.push("יוטיוב כבוי: אין מפתח");
@@ -2444,8 +2448,8 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
       if (lastLiveDate[a.ticker] !== day) { thread.appendChild(el("div", "wa-date-chip", "עדכונים חיים · " + day)); lastLiveDate[a.ticker] = day; }
     }
     var art = el("article", "wa-msg wa-msg--in wa-msg--live" + (keep ? "" : " wa-msg--filtered"));
-    var sender = el("div", "wa-msg-sender" + (a.kind === "sec" ? " wa-msg-sender--filing" : (a.official || a.wire ? " wa-msg-sender--official" : "")));
-    var name = el("span", null, a.kind === "sec" ? "דיווח SEC" : (a.official ? "🏢 הודעה רשמית של החברה" : (a.wire ? "📰 הודעה לעיתונות" : (a.source || "חדשות"))));
+    var sender = el("div", "wa-msg-sender" + (a.kind === "sec" ? " wa-msg-sender--filing" : (a.official || a.wire || a.fed ? " wa-msg-sender--official" : "")));
+    var name = el("span", null, a.kind === "sec" ? "דיווח SEC" : a.fed ? L("🏛️ הודעה רשמית של הפד", "🏛️ Official Fed release") : (a.official ? "🏢 הודעה רשמית של החברה" : (a.wire ? "📰 הודעה לעיתונות" : (a.source || "חדשות"))));
     if (keep) name.appendChild(el("span", "wa-live-dot"));
     sender.appendChild(name);
     var tag = catLabel(a) || (a.kind === "sec" ? "SEC EDGAR" : "חדשות");
@@ -2485,7 +2489,37 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     if (ev.target.closest && ev.target.closest(".wa-contact-item")) { newUnread = 0; document.title = baseTitle; }
   });
 
+  /* ---------------- a new version of the app: an open page only refreshes the news, so it has to load itself again ---------------- */
+  var ownCode = document.currentScript ? document.currentScript.textContent : "", verAt = Date.now(), verNew = "", VER_TRIED = "bahazana.verTried";
+  function verId(s) { var h = 0; for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) | 0; return s.length + "." + h; }
+  function loadNewVersion() {
+    try { sessionStorage.setItem(VER_TRIED, verNew); } catch (e) {}
+    store.set(SEEN_STORE, String(prevSeen)); /* what was marked as unread stays unread */
+    fetch(location.href.split("#")[0], { cache: "reload" }).catch(function () {}).then(function () { location.reload(); });
+  }
+  function offerVersion() {
+    /* by itself only when nobody is looking, nothing is open and the password is remembered; otherwise a button */
+    if (document.hidden && store.get(KEY_STORE) && !sheet && !(retEl && !retEl.hidden) && !(arbEl && !arbEl.hidden)) { loadNewVersion(); return; }
+    if (document.querySelector(".new-ver")) return;
+    var b = el("button", "new-ver bz-noi18n", L("🔄 יש גרסה חדשה · לחצו לרענון", "🔄 New version · tap to refresh")); b.type = "button";
+    b.addEventListener("click", loadNewVersion); document.body.appendChild(b);
+  }
+  function checkVersion() {
+    if (!ownCode) return;
+    if (verNew) { offerVersion(); return; }
+    if (Date.now() - verAt < 240000) return;
+    verAt = Date.now();
+    fetch("index.html?t=" + verAt, { cache: "no-store" }).then(function (r) { return r.ok ? r.text() : ""; }).then(function (html) {
+      html = html.replace(/\r\n?/g, "\n");
+      if (html.indexOf("</html>") < 0 || html.indexOf(ownCode) >= 0) return;
+      var id = verId(html), tried = null; try { tried = sessionStorage.getItem(VER_TRIED); } catch (e) {}
+      if (id === tried) return; /* already loaded once for this version: never loop */
+      verNew = id; offerVersion();
+    }).catch(function () {});
+  }
+
   function poll() {
+    checkVersion();
     getJSON("alerts.enc").then(dec).then(function (txt) {
       var d = JSON.parse(txt);
       meta = d.meta || {};
@@ -2512,7 +2546,7 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
       else if (subtitle) { subtitle.textContent = "לא ניתן לטעון עדכונים · ננסה שוב"; subtitle.classList.add("is-offline"); }
     }).finally(function () { setTimeout(poll, POLL_MS); });
   }
-  document.addEventListener("visibilitychange", function () { if (!document.hidden && key) poll(); });
+  document.addEventListener("visibilitychange", function () { if (key && (!document.hidden || verNew)) { if (document.hidden) checkVersion(); else poll(); } });
 })();
 </script>
 </body>
