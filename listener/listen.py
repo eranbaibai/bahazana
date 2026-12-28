@@ -38,6 +38,12 @@ from typing import Dict, List, Optional
 
 import feedparser
 import requests
+
+try:
+    import topics  # the macro and region chats
+except ImportError:  # topics.py was not uploaded: the stock chats go on without it
+    from types import SimpleNamespace
+    topics = SimpleNamespace(CATEGORY_HE={}, is_topic=lambda t: str(t or "").startswith("@"), label=str, run=lambda *a, **k: ([], {}))
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
@@ -154,6 +160,7 @@ CATEGORY_HE = {
     "analyst": "המלצת אנליסט", "regulatory": "רגולציה", "legal": "משפטי", "security": "אבטחת מידע",
     "product": "מוצר", "partnership": "שיתוף פעולה / חוזה", "management": "הנהלה",
     "capital": "הון, דיבידנד ורכישה עצמית", "index": "מדדים", "sector": "ענף ומאקרו",
+    **topics.CATEGORY_HE,
     "market_chatter": "רעש שוק", "off_topic": "לא קשור לחברה", "duplicate": "כפילות", "other": "אחר", "unscored": "לא דורג",
 }
 
@@ -543,6 +550,10 @@ def collect_wire_group(members: List[dict], states: Dict[str, dict]) -> List[dic
             st.pop("why", None)
         results.append(res)
     return results
+
+
+def seen_hash(ticker: str, key: str) -> str:
+    return hashlib.sha256(f"{ticker}:{key}".encode("utf-8")).hexdigest()
 
 
 class Scan:
@@ -1153,7 +1164,7 @@ def apply_votes(alerts: List[dict], votes: Dict[str, list], learned: dict) -> di
 
 def learn(learned: dict, now_dt: datetime) -> bool:
     """Once a day, when there are new votes, distils them into rules (one AI request)."""
-    ex = learned.get("examples", [])
+    ex = [e for e in learned.get("examples", []) if not topics.is_topic(e.get("t"))]
     fingerprint = hashlib.sha256(json.dumps([(e["h"], e["v"], e.get("r"), e.get("n")) for e in ex]).encode()).hexdigest()[:16]
     last = learned.get("at") or ""
     due = not last or now_dt - datetime.fromisoformat(last) >= timedelta(hours=LEARN_EVERY_HOURS)
@@ -1181,7 +1192,7 @@ def _why(e: dict) -> str:
 
 def feedback_block(learned: dict) -> str:
     rules = learned.get("rules_en") or []
-    ex = learned.get("examples", [])
+    ex = [e for e in learned.get("examples", []) if not topics.is_topic(e.get("t"))]  # topics.py reads its own votes
     no = [e for e in ex if e["v"] == -1][-12:]
     yes = [e for e in ex if e["v"] == 1][-8:]
     if not rules and not no and not yes:
@@ -1302,12 +1313,18 @@ For each numbered item return {"results":[{"i":<n>,"he":"<short natural Hebrew h
 Return JSON only."""
 
 
+def _about(a: dict) -> str:
+    """Who an item is about, as the AI is told: a company with its ticker, or a topic."""
+    t = a["ticker"]
+    return topics.label(t) if topics.is_topic(t) else f"{WATCHLIST.get(t, {}).get('name', t)} ({t})"
+
+
 def translate_missing(alerts: List[dict], limit: int = 40) -> int:
     """Adds Hebrew to already-delivered news that predates the Hebrew feature (a few per scan)."""
     todo = [a for a in alerts if a.get("kind") == "news" and a.get("ai_keep", 1) and not a.get("he")][-limit:]
     if not todo or not AI_API_KEY:
         return 0
-    lines = [f"[{n}] {WATCHLIST.get(a['ticker'], {}).get('name', a['ticker'])} ({a['ticker']}): {a['headline']}" for n, a in enumerate(todo)]
+    lines = [f"[{n}] {_about(a)}: {a['headline']}" for n, a in enumerate(todo)]
     out = ai_call("\n".join(lines), system=TRANSLATE_PROMPT)
     done = 0
     for r in (out or {}).get("results", []) if isinstance((out or {}).get("results"), list) else []:
@@ -1463,7 +1480,7 @@ def add_briefs(alerts: List[dict]) -> dict:
         lines = []
         for i, (a, t) in enumerate(chunk):
             head = a.get("he") if a.get("kind") == "sec" else a.get("headline")
-            lines.append(f"[{i}] Company: {WATCHLIST.get(a['ticker'], {}).get('name', a['ticker'])} ({a['ticker']})"
+            lines.append(f"[{i}] {'Topic' if topics.is_topic(a['ticker']) else 'Company'}: {_about(a)}"
                          f" | Published: {(a.get('published') or a.get('created_at') or '')[:16]}"
                          f" | {'SEC filing' if a.get('kind') == 'sec' else 'Headline'}: {head}\nText: {t}")
         out = ai_call("\n\n".join(lines), system=BRIEF_PROMPT)
@@ -1535,6 +1552,7 @@ def main() -> None:
     cik_cache: Dict[str, str] = {}
     yt_state: dict = {}
     catch_state: dict = {}
+    topic_state: dict = {}
     prev_alerts = args.prev / "alerts.enc"
     if prev_alerts.exists():
         try:
@@ -1546,6 +1564,7 @@ def main() -> None:
             cik_cache = payload.get("cik_cache", {})
             yt_state = payload.get("youtube", {})
             catch_state = payload.get("catch_up", {})
+            topic_state = payload.get("topics", {})
         except (InvalidTag, ValueError, KeyError):
             print("Previous alerts could not be decrypted (password or salt changed) - starting fresh.")
     seen: Dict[str, str] = {}
@@ -1603,6 +1622,8 @@ def main() -> None:
         if a.get("kind") != "news" or a.get("ai_keep", 1) == 0 or (a.get("created_at") or "") < since:
             continue
         t = a.get("ticker", "")
+        if topics.is_topic(t):  # a decision often repeats the words of its own preview; topics.py compares them itself
+            continue
         earlier = shown_titles.setdefault(t, [])
         if _same_story(a.get("headline", ""), earlier, WATCHLIST.get(t, {}).get("name", "")):
             a.update(ai_keep=0, ai_category="duplicate", category_he=CATEGORY_HE["duplicate"])
@@ -1672,6 +1693,19 @@ def main() -> None:
                 requests.post(WEBHOOK_URL, json={"text": f"תדר: נמצאו {catch_state['found']} ידיעות שהתפספסו. הן מחכות באפליקציה."}, timeout=10)
         except Exception as exc:  # noqa: BLE001 - the catch-up must never stop the scan
             print(f"catch-up error: {type(exc).__name__}")
+    # macro and region chats: one more request, after the stocks and the catch-up had theirs
+    topic_stats: dict = {}
+    try:
+        can_rate = bool(AI_API_KEY) and not paused and not AI_STATE["daily_quota"] and not AI_STATE["rate_limited"]
+        if can_rate and AI_STATE["calls"]:
+            time.sleep(15)  # free tiers allow only a few requests per minute
+        found, topic_stats = topics.run(sys.modules[__name__], topic_state, scan, alerts, learned, can_rate,
+                                        busy=bool(catch_state) and not catch_state.get("finished"))
+        rated += found
+    except Exception as exc:  # noqa: BLE001 - the topics must never stop the scan
+        print(f"topics error: {type(exc).__name__}")
+    print(f"topics: {topic_stats.get('added', 0)} new, {topic_stats.get('waiting', 0)} were waiting, "
+          f"{topic_stats.get('failed_searches', 0)} searches failed")
     translated = 0
     if ai_stats.get("ai_ok") and not paused_until and not AI_STATE["rate_limited"] and AI_STATE["calls"] < MAX_AI_CALLS_PER_RUN + 2:
         time.sleep(5)
@@ -1709,7 +1743,7 @@ def main() -> None:
         "runs": int(prev_meta.get("runs", 0)) + 1, "deep_news": scan.deep_total,
         "catch_up": {"active": bool(catch_state) and not catch_state.get("finished"), "left": len(catch_state.get("todo") or []), "queue": len(catch_state.get("queue") or []),
                      "checked": catch_state.get("checked", 0), "found": catch_state.get("found", 0), "failed": catch_state.get("failed") or []}, "source_errors": scan.errors, "skipped_by_date": scan.stale, "finnhub": scan.fh if FINNHUB_API_KEY else "no key", "official": official_stats, "youtube": yt_stats,
-        "votes": vote_stats,
+        "votes": vote_stats, "topics": topic_stats or prev_meta.get("topics"),
         "watchlist": [{"t": t, "n": m["name"], "added": bool(m.get("added")), "sec": bool(m.get("cik"))} for t, m in WATCHLIST.items()], "learned": {"rules_he": learned.get("rules_he") or [], "at": learned.get("at"),
                                          "votes_used": learned.get("votes_used", 0)},
         "scan_seconds": round(time.time() - t0), "waiting_for_ai": len(unrated), "translated_old": translated,
@@ -1720,9 +1754,12 @@ def main() -> None:
 
     # webhook (only what passed the filter; skipped on the very first run to avoid a flood)
     if WEBHOOK_URL and not first_run:
+        fresh_cut = (datetime.now(timezone.utc) - timedelta(hours=3)).isoformat()
         for it in rated:
+            if topics.is_topic(it["ticker"]) and (it.get("published") or "") < fresh_cut:
+                continue  # the first scans fill the topic chats with the past day: no alert for those
             if it.get("ai_keep", 1) and not it.get("missed"):
-                text = f"[{it['ticker']}] {it.get('he') or it['headline']}" + (f"\n{it['url']}" if it.get("url") else "")
+                text = f"[{topics.label(it['ticker'])}] {it.get('he') or it['headline']}" + (f"\n{it['url']}" if it.get("url") else "")
                 try:
                     requests.post(WEBHOOK_URL, json={"text": text}, timeout=10)
                 except requests.RequestException:
@@ -1733,7 +1770,7 @@ def main() -> None:
         shutil.rmtree(args.out)
     shutil.copytree(args.site, args.out)
     (args.out / "alerts.enc").write_text(json.dumps(encrypt(key, json.dumps({"meta": meta, "alerts": alerts, "pending": unrated, "sources": sources_state, "learned": learned,
-                    "cik_cache": cik_cache, "youtube": yt_state, "catch_up": catch_state}, ensure_ascii=False))))
+                    "cik_cache": cik_cache, "youtube": yt_state, "catch_up": catch_state, "topics": topic_state}, ensure_ascii=False))))
     (args.out / "state.json").write_text(json.dumps(encrypt(key, json.dumps({"seen": seen}))))
     try:  # the arbitrage board must never stop the news scan
         import arbitrage
