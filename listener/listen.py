@@ -1052,6 +1052,8 @@ def ai_call(user_msg: str, system: str = "") -> Optional[dict]:
 
 # ---------------------------------------------------------------- learning from the investor's votes
 FEEDBACK_TOKEN = env("FEEDBACK_TOKEN", "")
+MAIL_REPO = env("MAIL_REPO")              # private repository that רלוונטי-לי sends the mails to
+MAIL_READ_TOKEN = env("MAIL_READ_TOKEN")  # may only read that repository; reaches the app encrypted
 LEARN_EVERY_HOURS = 20
 LEARN_MIN_VOTES = 5
 FEEDBACK_BLOCK = ""  # rules and examples learned from the votes, added to every rating request
@@ -1731,6 +1733,8 @@ def main() -> None:
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     if FEEDBACK_TOKEN and repo:
         (args.out / "fb.enc").write_text(json.dumps(encrypt(key, json.dumps({"token": FEEDBACK_TOKEN, "repo": repo}))))
+    if MAIL_REPO and MAIL_READ_TOKEN:  # the app reads the mails itself; the scan and its AI never see them
+        (args.out / "mail.enc").write_text(json.dumps(encrypt(key, json.dumps({"token": MAIL_READ_TOKEN, "repo": MAIL_REPO}))))
     if os.environ.get("PAGES_CNAME"):
         (args.out / "CNAME").write_text(os.environ["PAGES_CNAME"].strip() + "\n")
 
