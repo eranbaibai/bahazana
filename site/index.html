@@ -599,6 +599,10 @@ body { background: #f0f2f5; }
             border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
 
 .wa-live-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#25d366; margin-inline-start:6px; vertical-align:middle; }
+.wa-mail-pre { margin-top:4px; font-size:0.86em; color:#54656f; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.wa-mail-also { margin-top:4px; font-size:0.78em; color:#667781; }
+.wa-mail-open { margin-top:6px; padding:4px 0; border:0; background:none; font:inherit; font-size:0.86em; color:#027eb5; cursor:pointer; }
+.wa-mail-body { font-size:15px; line-height:1.55; color:#111b21; overflow-wrap:anywhere; } .wa-mail-body p { margin:0 0 12px; white-space:pre-wrap; text-align:start; }
 .wa-live-link { display:inline-block; margin-top:4px; font-size:0.8em; word-break:break-all; color:#027eb5; }
 .wa-live-summary { margin-top:4px; opacity:0.8; font-size:0.92em; }
 .wa-live-title { font-weight:600; }
@@ -1396,6 +1400,7 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
       else if (yt.quota_stop) parts.push("מכסת יוטיוב נוצלה להיום");
       else parts.push(yt.last_added ? "יוטיוב תקין, סרטון אחרון " + pubFmt.format(new Date(yt.last_added)) : "יוטיוב תקין");
     }
+    if (mailErr) parts.push(mailErr);
     subtitle.textContent = parts.join(" · ");
     subtitle.title = "מודל: " + (meta.ai_label || "-");
     subtitle.classList.toggle("is-offline", bad);
@@ -1625,7 +1630,7 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     for (var i = 0; i < items.length; i++) items[i].classList.toggle("bz-removed", !keep[items[i].getAttribute("data-ticker")]);
   }
   /* macro and region chats: the list comes with the scan. Their key starts with "@", which no ticker does */
-  function topicList() { return (meta && meta.topics && meta.topics.list) || []; }
+  function topicList() { var l = (meta && meta.topics && meta.topics.list) || []; return mailAuth ? l.concat([GENERAL]) : l; }
   function isTopic(t) { return String(t || "").charAt(0) === "@"; }
   function topicName(m) { return EN ? m.en : m.he; }
   function tkName(t) {
@@ -1640,13 +1645,13 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
       if (!li) {
         ensureContact(m.t, topicName(m));
         li = document.querySelector('.wa-contact-item[data-ticker="' + m.t + '"]'); if (!li) return;
-        li.setAttribute("data-topic", m.tag); li.setAttribute("data-status", L("מתעדכן בכל סריקה", "Updates with every scan"));
+        li.setAttribute("data-topic", m.tag); li.setAttribute("data-status", m.t === MAIL_BOX ? L("מתעדכן אחרי כל מיון", "Updates after every sort") : L("מתעדכן בכל סריקה", "Updates with every scan"));
         li.setAttribute("data-alt", m.he + " " + m.en);
         var av = li.querySelector(".wa-avatar"); av.textContent = m.tag; av.className = "wa-avatar wa-avatar--topic";
         var nm = li.querySelector(".wa-contact-name"); nm.textContent = topicName(m); nm.appendChild(el("span", "topic-pin", "📌"));
-        li.querySelector(".wa-contact-preview").textContent = L("ידיעות שיכולות להשפיע על הבורסה בארה\"ב או על מניות במעקב", "News that can move US stocks or your watchlist");
+        li.querySelector(".wa-contact-preview").textContent = m.t === MAIL_BOX ? L("מיילים שלא שייכים למניה במעקב", "Mails outside your watchlist") : L("ידיעות שיכולות להשפיע על הבורסה בארה\"ב או על מניות במעקב", "News that can move US stocks or your watchlist");
         var chip = document.querySelector('.wa-thread[data-thread="' + m.t + '"] .wa-encryption-chip');
-        if (chip) chip.textContent = L("רק ידיעות שיכולות להשפיע על הבורסה בארה\"ב או על מניות במעקב. סימון 👍 ו-👎 מלמד את הסינון של הצ'אטים האלה בנפרד מהמניות.",
+        if (chip) chip.textContent = m.t === MAIL_BOX ? L("מיילים שמוינו ברלוונטי-לי ולא שייכים למניה במעקב.", "Sorted mails that do not belong to a followed stock.") : L("רק ידיעות שיכולות להשפיע על הבורסה בארה\"ב או על מניות במעקב. סימון 👍 ו-👎 מלמד את הסינון של הצ'אטים האלה בנפרד מהמניות.",
           "Only news that can move US stocks or your watchlist. 👍 and 👎 here teach these chats separately from the stock chats.");
       }
       li.classList.toggle("topic-last", i === list.length - 1);
@@ -2401,6 +2406,7 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
       if (lastLiveDate[a.ticker] !== day) { thread.appendChild(el("div", "wa-date-chip", "עדכונים חיים · " + day)); lastLiveDate[a.ticker] = day; }
     }
     var art = el("article", "wa-msg wa-msg--in wa-msg--live" + (keep ? "" : " wa-msg--filtered"));
+    art.setAttribute("data-ts", String(when.getTime()));
     var sender = el("div", "wa-msg-sender" + (a.kind === "sec" ? " wa-msg-sender--filing" : (a.official || a.wire || a.fed ? " wa-msg-sender--official" : "")));
     var name = el("span", null, a.kind === "sec" ? "דיווח SEC" : a.fed ? L("🏛️ הודעה רשמית של הפד", "🏛️ Official Fed release") : (a.official ? "🏢 הודעה רשמית של החברה" : (a.wire ? "📰 הודעה לעיתונות" : (a.source || "חדשות"))));
     if (keep) name.appendChild(el("span", "wa-live-dot"));
@@ -2470,6 +2476,125 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     }).catch(function () {});
   }
 
+  /* ---------------- mails: sent by the desktop program to a private repository, read from there and opened here ---------------- */
+  var MAIL_BOX = "@MAIL", MAIL_STORE = "bhz_mail_seen", mailAuth = null, mailKeys = null, mailShown = {}, mailErr = "", mailBusy = false, mailApi = "https://api.github.com";
+  var GENERAL = { t: MAIL_BOX, tag: "✉️", he: "מיילים כלליים", en: "General mail" };
+  function mailSetup() {
+    return getJSON("mail.enc").then(dec).then(function (txt) {
+      return crypto.subtle.exportKey("raw", key).then(function (raw) {
+        return crypto.subtle.importKey("raw", raw, { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+      }).then(function (k) {
+        var sub = function (n) { return crypto.subtle.sign("HMAC", k, te.encode(n)); };
+        return Promise.all([sub("teder-mail-enc"), sub("teder-mail-mac")]);
+      }).then(function (r) {
+        return Promise.all([crypto.subtle.importKey("raw", r[0], { name: "AES-CBC" }, false, ["decrypt"]),
+                            crypto.subtle.importKey("raw", r[1], { name: "HMAC", hash: "SHA-256" }, false, ["verify"])]);
+      }).then(function (k) { mailKeys = k; mailAuth = JSON.parse(txt); });
+    });
+  }
+  function mailFile(name) {
+    return fetch(mailApi + "/repos/" + mailAuth.repo + "/contents/" + name + "?ref=mail", { cache: "no-store",
+      headers: { "Accept": "application/vnd.github.raw+json", "Authorization": "Bearer " + mailAuth.token, "X-GitHub-Api-Version": "2022-11-28" } })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); })
+      .then(function (o) {
+        var iv = b64d(o.iv), ct = b64d(o.ct), nm = te.encode(name + "|"), all = new Uint8Array(nm.length + iv.length + ct.length);
+        all.set(nm); all.set(iv, nm.length); all.set(ct, nm.length + iv.length);
+        return crypto.subtle.verify("HMAC", mailKeys[1], b64d(o.mac), all).then(function (ok) {
+          if (!ok) throw new Error("password");
+          return crypto.subtle.decrypt({ name: "AES-CBC", iv: iv }, mailKeys[0], ct);
+        });
+      }).then(function (p) { return JSON.parse(td.decode(p)); });
+  }
+  function pollMail() {
+    if (mailBusy || !liveList()) return;
+    mailBusy = true;
+    (mailAuth ? Promise.resolve() : mailSetup()).then(function () {
+      return mailFile("index.json").then(function (d) { mailErr = ""; showMails(d.mails || []); }, function (e) {
+        mailErr = /password/.test(e.message) ? L("המיילים נשלחו עם סיסמה אחרת", "Mails were sent with another password")
+          : /404/.test(e.message) ? L("עוד לא נשלחו מיילים", "No mails sent yet") : L("לא ניתן לטעון מיילים", "Mails unavailable");
+      });
+    }).then(setStatus, function () { /* no mail.enc: mails are not set up */ }).finally(function () { mailBusy = false; });
+  }
+  function mailChats(m) {
+    var W = liveList() || [], out = [];
+    (m.c || []).forEach(function (c) {
+      var t = c[0] === "GOOG" || c[0] === "GOOGL" ? ["GOOGL", "GOOG"] : [c[0]];
+      W.forEach(function (w) {
+        if ((t.indexOf(w.t) >= 0 || !c[0] && w.n.toLowerCase() === String(c[1]).toLowerCase()) && out.indexOf(w.t) < 0 && !((edits || {}).remove || {})[w.t]) out.push(w.t);
+      });
+    });
+    return out.length ? out : [MAIL_BOX];
+  }
+  function showMails(list) {
+    if (!document.querySelector('.wa-contact-item[data-ticker="' + MAIL_BOX + '"]')) applyWatchlist();
+    var stored = store.get(MAIL_STORE), seen = stored || "", newest = seen, now = {}, added = false;
+    list.slice().sort(function (a, b) { return a.d < b.d ? -1 : 1; }).forEach(function (m) {
+      mailChats(m).forEach(function (t) {
+        var id = m.id + "|" + t; now[id] = 1;
+        if (mailShown[id]) return;
+        var thread = document.querySelector('.wa-thread[data-thread="' + t + '"]'); if (!thread) return;
+        mailShown[id] = mailNode(m, t); placeByTime(thread, mailShown[id], t); added = true;
+        var when = new Date(m.d), latest = +mailShown[id].getAttribute("data-ts") >= lastTs(thread);
+        if (stored !== null && m.a > seen || latest) bumpContact({ ticker: t, headline: m.h, source: m.f, he: "" }, when, stored !== null && m.a > seen);
+        if (latest && !thread.hasAttribute("hidden")) { var vp = document.getElementById("wa-threads-viewport"); if (vp) vp.scrollTop = vp.scrollHeight; }
+      });
+      if (m.a > newest) newest = m.a;
+    });
+    Object.keys(mailShown).forEach(function (id) { if (!now[id]) { dropMail(mailShown[id]); delete mailShown[id]; } });
+    if (added) sortContacts();
+    if (newest !== stored) store.set(MAIL_STORE, newest);
+    document.title = newUnread > 0 ? "(" + newUnread + ") " + baseTitle : baseTitle;
+  }
+  function liveNodes(thread) { return Array.prototype.slice.call(thread.querySelectorAll(".wa-msg--live[data-ts]:not(.wa-msg--filtered)")); }
+  function lastTs(thread) { var n = liveNodes(thread); return n.length ? +n[n.length - 1].getAttribute("data-ts") : 0; }
+  function dayOf(n) { return dateFmt.format(new Date(+n.getAttribute("data-ts"))); }
+  /* a mail goes to its own time in the chat, under the date line of its day */
+  function placeByTime(thread, art, t) {
+    var ts = +art.getAttribute("data-ts"), day = dayOf(art), prev = null, next = null;
+    liveNodes(thread).forEach(function (n) { if (+n.getAttribute("data-ts") <= ts) prev = n; else if (!next) next = n; });
+    if (next && dayOf(next) === day) { thread.insertBefore(art, next); return; }
+    var at = prev ? prev.nextSibling : next ? next.previousElementSibling : null;
+    if (!prev && next && !(at && at.classList.contains("wa-date-chip"))) at = next;
+    if (!prev || dayOf(prev) !== day) thread.insertBefore(el("div", "wa-date-chip", "עדכונים חיים · " + day), at);
+    thread.insertBefore(art, at);
+    if (!next) lastLiveDate[t] = day;
+  }
+  function dropMail(n) {
+    var p = n.previousElementSibling, q = n.nextElementSibling, th = n.parentNode; n.remove();
+    if (p && p.classList.contains("wa-date-chip") && (!q || q.classList.contains("wa-date-chip"))) { p.remove(); if (!q && th) lastLiveDate[th.getAttribute("data-thread")] = ""; }
+  }
+  function sortContacts() {
+    var list = document.querySelector(".wa-contact-list"); if (!list) return;
+    Array.prototype.slice.call(list.querySelectorAll(".wa-contact-item:not([data-topic])")).map(function (li) {
+      var th = document.querySelector('.wa-thread[data-thread="' + li.getAttribute("data-ticker") + '"]'); return { li: li, ts: th ? lastTs(th) : 0 };
+    }).filter(function (x) { return x.ts; }).sort(function (a, b) { return a.ts - b.ts; })
+      .forEach(function (x) { var top = firstStock(list); if (top !== x.li) list.insertBefore(x.li, top); });
+  }
+  function mailNode(m, t) {
+    var when = new Date(m.d), art = el("article", "wa-msg wa-msg--in wa-msg--live wa-msg--mail bz-noi18n"); art.setAttribute("data-ts", String(when.getTime()));
+    var s = el("div", "wa-msg-sender"); s.appendChild(el("span", null, "✉️ " + (m.f || L("מייל", "Mail"))));
+    if (m.g && m.g.length) s.appendChild(el("span", "wa-msg-tag", m.g.join(" · ")));
+    art.appendChild(s);
+    var h = el("p", "wa-msg-text wa-live-title", m.h); h.dir = "auto"; art.appendChild(h);
+    if (m.p) { var p = el("div", "wa-mail-pre", m.p); p.dir = "auto"; art.appendChild(p); }
+    var also = mailChats(m).filter(function (x) { return x !== t; });
+    if (also.length) art.appendChild(el("div", "wa-mail-also", L("גם אצל: ", "Also in: ") + also.join(", ")));
+    var b = el("button", "wa-mail-open", L("קריאת המייל המלא", "Read the full mail")); b.type = "button"; b.addEventListener("click", function () { openMail(m); }); art.appendChild(b);
+    var f = el("div", "wa-msg-meta"); f.appendChild(el("span", null, timeFmt.format(when))); art.appendChild(f);
+    return art;
+  }
+  function openMail(m) {
+    openSheet(function (b) {
+      b.classList.add("bz-noi18n");
+      var h = el("div", "bz-title", m.h); h.dir = "auto"; b.appendChild(h);
+      b.appendChild(el("div", "bz-hint", (m.f ? m.f + " · " : "") + pubFmt.format(new Date(m.d)).replace(",", " ·")));
+      var x = el("div", "wa-mail-body", L("טוען...", "Loading...")); x.dir = "auto"; b.appendChild(x);
+      mailFile("m/" + m.id + ".json").then(function (d) {
+        x.textContent = ""; String(d.b || "").split(/\n{2,}/).forEach(function (part) { var p = el("p", null, part); p.dir = "auto"; x.appendChild(p); });
+      }).catch(function () { x.textContent = L("לא ניתן לטעון את המייל. נסו שוב.", "Could not load the mail. Try again."); });
+    });
+  }
+
   function poll() {
     checkVersion();
     getJSON("alerts.enc").then(dec).then(function (txt) {
@@ -2490,6 +2615,7 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
       });
       store.set(SEEN_STORE, String(lastId));
       firstLoad = false;
+      pollMail();
       document.title = newUnread > 0 ? "(" + newUnread + ") " + baseTitle : baseTitle;
       setStatus();
     }).catch(function (e) {
