@@ -758,6 +758,23 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
 .ret-z { background:#eceff1; }
 .ret-part { outline:2px dashed #54656f; outline-offset:-2px; }
 .ret-more { display:block; margin:10px auto 0; }
+.ret-range { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; margin-top:12px; font-size:13.5px; color:#3b4a54; }
+.ret-range .ret-btn { padding:8px 13px; font-size:14px; }
+.ret-smart { display:block; width:100%; margin-top:12px; padding:12px 16px; }
+.ins { border-top:1px solid #e9edef; margin-top:12px; padding-top:12px; font-size:14px; line-height:1.6; color:#3b4a54; }
+.ins-wait { display:flex; align-items:center; justify-content:center; gap:10px; padding:18px 0; }
+.ins-spin { width:18px; height:18px; border:3px solid #d9f5e3; border-top-color:#008069; border-radius:50%; animation:ins-spin .8s linear infinite; }
+@keyframes ins-spin { to { transform:rotate(360deg); } }
+@media (prefers-reduced-motion:reduce) { .ins-spin { animation-duration:3s; } }
+.ins-head { border-radius:12px; padding:10px 12px; background:#eceff1; color:#111b21; }
+.ins-head.is-yes { background:#d9f5e3; } .ins-head.is-maybe { background:#fff3c4; }
+.ins-head b { display:block; font-size:15.5px; }
+.ins h4 { font-size:14px; font-weight:700; color:#111b21; margin:14px 0 4px; }
+.ins ul { margin:0; padding-inline-start:18px; } .ins li { margin:3px 0; }
+.ins-m { display:grid; gap:5px; margin-top:6px; }
+.ins-m .arb-bar { grid-template-columns:3.4em 1fr 3.9em 6.6em; }
+.ins-m .arb-bar > span:last-child { font-size:12px; color:#667781; white-space:nowrap; }
+.ins-foot { font-size:12.5px; color:#667781; margin-top:12px; }
 .ret-steps { margin:8px 0 12px; padding-inline-start:20px; font-size:14px; line-height:1.7; color:#3b4a54; }
 @media (max-width:520px) { .ret-tbl { min-width:740px; font-size:12px; } }
 .wa-filter-pills { flex-wrap:wrap; row-gap:6px; }
@@ -814,6 +831,22 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
 .arb-meta { grid-column:1 / -1; font-size:11.5px; color:#8696a0; display:flex; flex-wrap:wrap; gap:4px 12px; }
 .arb-dot { display:inline-block; width:7px; height:7px; border-radius:50%; background:#25d366; margin-inline-end:3px; }
 .arb-dot.is-off { background:#b0b8bd; }
+.arb-fund { grid-column:1 / -1; font-size:12.5px; color:#3b4a54; display:flex; flex-wrap:wrap; gap:2px 14px; }
+.arb-fund b { font-weight:700; }
+.arb-ref { font-size:12.5px; color:#54656f; line-height:1.55; margin:-4px 0 8px; }
+.arb-chip small { color:#667781; font-size:11.5px; margin-inline-start:5px; }
+.arb-tools { display:flex; gap:8px; align-items:stretch; margin:14px 0 4px; }
+.arb-tools .arb-search { flex:1; min-width:0; margin:0; }
+.arb-fbtn { border:1px solid #d1d7db; border-radius:12px; background:#fff; color:#111b21; font:inherit; font-size:15px; font-weight:600; padding:0 14px; cursor:pointer; white-space:nowrap; }
+.arb-fbtn.is-on { background:#d9f5e3; border-color:#25a244; }
+.arb-filter { background:#fff; border-radius:14px; padding:12px 14px; margin-top:8px; box-shadow:0 1px 2px rgba(11,20,26,.08); }
+.arb-fgrid { display:grid; grid-template-columns:repeat(auto-fill,minmax(145px,1fr)); gap:10px; }
+.arb-fgrid label { display:flex; flex-direction:column; gap:3px; font-size:12px; color:#667781; min-width:0; }
+.arb-fgrid select { width:100%; min-width:0; box-sizing:border-box; border:1px solid #d1d7db; border-radius:10px; padding:9px 8px; font:inherit; font-size:16px; background:#fff; color:#111b21; }
+.arb-fchk { display:flex; align-items:center; gap:8px; font-size:14px; color:#3b4a54; margin-top:12px; cursor:pointer; }
+.arb-fchk input { width:18px; height:18px; margin:0; accent-color:#008069; }
+.arb-fstat { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:13px; color:#3b4a54; margin:8px 4px 0; }
+.arb-fclear { border:0; background:transparent; color:#008069; font:inherit; font-size:13px; font-weight:700; cursor:pointer; padding:6px 0; }
 .arb-note { font-size:12.5px; color:#667781; line-height:1.6; margin-top:14px; }
 .arb-empty { text-align:center; color:#667781; padding:40px 10px; }
 @media (max-width:520px) { .arb-big { font-size:26px; } .arb-cards { gap:8px; } }
@@ -1263,6 +1296,7 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     return getJSON("app.enc").then(dec).then(function (html) {
       document.getElementById("artifact-root").innerHTML = html;
       login.hidden = true;
+      Array.prototype.forEach.call(document.querySelectorAll('.wa-pill[data-filter="fresh"], .wa-pill[data-filter="filings"]'), function (b) { b.remove(); });
       if (typeof initWaUI === "function") initWaUI();
       if (EN) {
         Array.prototype.forEach.call(document.querySelectorAll(".wa-thread > .wa-date-chip, .wa-thread > article.wa-msg"), function (n) { n.classList.add("bz-arch"); });
@@ -1843,6 +1877,64 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     "שוודיה": "Sweden", "פינלנד": "Finland", "ספרד": "Spain", "איטליה": "Italy", "בלגיה": "Belgium", "בריטניה": "UK", "ברזיל": "Brazil",
     "מקסיקו": "Mexico", "דרום אפריקה": "South Africa", "קנדה": "Canada" };
   function cname(r) { return EN ? (r.country_en || COUNTRY_EN[r.country] || r.country) : r.country; }
+  function bigUsd(v) {
+    if (v == null) return "-";
+    var u = v >= 1e12 ? [1e12, "T"] : (v >= 1e9 ? [1e9, "B"] : (v >= 1e6 ? [1e6, "M"] : [1e3, "K"])), n = v / u[0];
+    return "\u2066$" + n.toFixed(n >= 100 ? 0 : 1) + u[1] + "\u2069";
+  }
+  function points(v) { return "\u2066" + (v > 0 ? "+" : "") + v.toFixed(2) + "\u2069"; }
+
+  /* the display filter: kept on the device, applied to everything the board shows */
+  var ARB_F = "bahazana.arb.filter", arbFilterOpen = false;
+  var ARB_MIN = { mcap: [1e10, 2.5e10, 5e10, 1e11, 2e11, 5e11], us_adv: [1e6, 1e7, 5e7, 1e8, 5e8, 1e9], home_adv: [1e7, 5e7, 1e8, 5e8, 1e9], gap: [0.5, 1, 2, 5, 10] };
+  function arbF() { var f = retRead(ARB_F, {}); return f && typeof f === "object" ? f : {}; }
+  function arbHas(k) { return ((arbData && arbData.pairs) || []).some(function (r) { return r[k] != null; }); }
+  function arbFCount(f) { return Object.keys(f).filter(function (k) { return f[k] && (!/^(mcap|us_adv|home_adv)$/.test(k) || arbHas(k)); }).length; }
+  function arbPass(f) {
+    var on = { mcap: f.mcap && arbHas("mcap"), us_adv: f.us_adv && arbHas("us_adv"), home_adv: f.home_adv && arbHas("home_adv") };
+    return function (r) {
+      return !["mcap", "us_adv", "home_adv"].some(function (k) { return on[k] && !(r[k] >= f[k]); }) &&
+        !(f.gap && !(Math.abs(r.gap) >= f.gap)) && !(f.sector && r.sector !== f.sector) && !(f.country && r.country !== f.country) &&
+        !(f.otc && r.otc) && !(f.warn && r.warn);
+    };
+  }
+  function setArbF(k, v) { var f = arbF(); if (v) f[k] = v; else delete f[k]; retWrite(ARB_F, f); renderArb(); }
+  function arbFilterBox(f, all) {
+    var box = el("div", "arb-filter"), grid = el("div", "arb-fgrid"); box.id = "arb-filter";
+    function pick(k, label, opts) {
+      var l = el("label", null, label), s = el("select"); s.setAttribute("data-k", k);
+      opts.forEach(function (o) { var x = el("option", null, o[1]); x.value = String(o[0]); s.appendChild(x); });
+      s.value = String(f[k] || ""); if (s.selectedIndex < 0) s.value = "";
+      s.addEventListener("change", function () { var v = s.value; s.blur(); setArbF(k, v && ARB_MIN[k] ? +v : v); });
+      l.appendChild(s); grid.appendChild(l);
+    }
+    function mins(k, any, txt) { return [["", any]].concat(ARB_MIN[k].map(function (v) { return [v, txt(v)]; })); }
+    function over(v) { return L("מעל ", "Over ") + bigUsd(v); }
+    if (arbHas("mcap")) pick("mcap", L("שווי שוק", "Market cap"), mins("mcap", L("הכול", "Any"), over));
+    if (arbHas("us_adv")) pick("us_adv", L("מחזור יומי בניו יורק", "Daily turnover, New York"), mins("us_adv", L("הכול", "Any"), over));
+    if (arbHas("home_adv")) pick("home_adv", L("מחזור יומי בבורסת הבית", "Daily turnover, home market"), mins("home_adv", L("הכול", "Any"), over));
+    pick("gap", L("גודל הפער", "Size of gap"), mins("gap", L("הכול", "Any"), function (v) { return L("לפחות ", "At least ") + "\u2066" + v + "%\u2069"; }));
+    function uniq(k, name) {
+      var m = {}; all.forEach(function (r) { if (r[k]) m[r[k]] = name(r); });
+      return [["", L("הכול", "Any")]].concat(Object.keys(m).map(function (v) { return [v, m[v]]; }).sort(function (a, b) { return a[1].localeCompare(b[1]); }));
+    }
+    pick("country", L("מדינה", "Country"), uniq("country", cname));
+    pick("sector", L("ענף", "Sector"), uniq("sector", function (r) { return EN ? (SECTOR_EN[r.sector] || r.sector) : r.sector; }));
+    box.appendChild(grid);
+    [["otc", L("בלי מניות OTC (מסחר דליל מחוץ לבורסה)", "Hide OTC stocks (thin over-the-counter trading)")],
+     ["warn", L("בלי מניות שהמחיר שלהן לא אמין כרגע", "Hide stocks without a reliable price right now")]].forEach(function (c) {
+      var l = el("label", "arb-fchk"), i = el("input"); i.type = "checkbox"; i.checked = !!f[c[0]];
+      i.addEventListener("change", function () { setArbF(c[0], i.checked); });
+      l.appendChild(i); l.appendChild(document.createTextNode(c[1])); box.appendChild(l);
+    });
+    return box;
+  }
+  var SECTOR_EN = { "פארמה": "Pharma", "ביטחון": "Defense", "תוכנה": "Software", "כימיקלים": "Chemicals", "שבבים": "Semiconductors", "אנרגיה": "Energy", "תקשורת": "Telecom",
+    "בנקים": "Banks", "פלדה": "Steel", "חשמל": "Utilities", "אינטרנט": "Internet", "גיימינג": "Gaming", "תיירות": "Travel", "רכב": "Autos", "לוגיסטיקה": "Logistics",
+    "נדל\"ן": "Real estate", "מסעדנות": "Restaurants", "מדיה": "Media", "כרייה": "Mining", "ציוד רפואי": "Medical devices", "בריאות": "Healthcare", "חומרה": "Hardware",
+    "ביוטק": "Biotech", "משקאות": "Beverages", "צריכה": "Consumer", "טבק": "Tobacco", "מידע": "Information services", "שירותים": "Services", "מים": "Water", "נייר": "Paper",
+    "בנייה": "Construction", "תעופה": "Aviation", "רכבות": "Railways", "השקעות": "Asset management", "ביטוח": "Insurance", "אורניום": "Uranium", "זהב": "Gold",
+    "אלקטרוניקה": "Electronics", "מזון": "Food", "יוקרה": "Luxury", "תעשייה": "Industrials", "תשלומים": "Payments", "אופנה": "Apparel", "קמעונאות": "Retail" };
   function addArbPill() {
     var pills = document.querySelector(".wa-pill"); if (!pills || document.querySelector(".wa-pill--arb")) return;
     var b = el("button", "wa-pill wa-pill--arb", "📊 ארביטראז'"); b.type = "button";
@@ -1860,7 +1952,8 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
   function hideArb() { if (arbEl) arbEl.hidden = true; clearInterval(arbTimer); }
   function closeArb() { hideArb(); if (arbNav) { var d = arbNav; arbNav = null; d(); } }
   function loadArb() {
-    getJSON("arb.enc").then(dec).then(function (t) { arbData = JSON.parse(t); if (arbEl && !arbEl.hidden) renderArb(); })
+    getJSON("arb.enc").then(dec).then(function (t) { arbData = JSON.parse(t); var a = document.activeElement;
+      if (arbEl && !arbEl.hidden && !(a && a.tagName === "SELECT" && arbEl.contains(a))) renderArb(); })  // never close an open filter list
       .catch(function () { if (!arbData) { arbData = { missing: true }; renderArb(); } });
   }
   function groupStats(rows) {
@@ -1904,6 +1997,13 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
         .forEach(function (t, i) { if (i) px.appendChild(document.createTextNode(" · ")); px.appendChild(el("span", null, t)); });
     }
     row.appendChild(px);
+    if (r.mcap != null || r.us_adv != null || r.home_adv != null) {
+      var fd = el("div", "arb-fund"), put = function (label, v) { if (v == null) return; var x = el("span", null, label + " "); x.appendChild(el("b", null, bigUsd(v))); fd.appendChild(x); };
+      put(L("שווי שוק", "Market cap"), r.mcap);
+      put(L("מחזור יומי ממוצע: ניו יורק", "Avg. daily turnover: New York"), r.us_adv);
+      put(r.us_adv != null ? (r.home_cur === "ILS" ? L("ת\"א", "TLV") : cname(r)) : L("מחזור יומי ממוצע בבורסת הבית", "Avg. daily turnover, home market"), r.home_adv);
+      row.appendChild(fd);
+    }
     var meta = el("div", "arb-meta");
     function side(label, live, iso, chg) {
       var s = el("span"); s.appendChild(el("i", "arb-dot" + (live ? "" : " is-off")));
@@ -1913,7 +2013,7 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     if (r.gap != null) {
       meta.appendChild(side(r.home_cur === "ILS" ? L("ת\"א", "TLV") : cname(r), r.home_live, r.home_time, r.home_chg));
       meta.appendChild(side("ניו יורק", r.us_live, r.us_time, r.us_chg));
-      meta.appendChild(el("span", null, "מחיר מקומי: " + money(r.home_price, r.home_cur) + (r.ratio !== 1 ? " · 1 ADR = " + r.ratio + " מניות" : "")));
+      meta.appendChild(el("span", null, "מחיר מקומי: " + money(r.home_price, r.home_cur) + (r.ratio !== 1 ? " · \u20661 ADR = " + r.ratio + "\u2069 מניות" : "")));
       if (r.dev != null) meta.appendChild(el("span", null, "סטייה מהרגיל: " + pct(r.dev)));
       if (r.warn) meta.appendChild(el("span", null, "⚠️ " + r.warn));
     }
@@ -1949,6 +2049,7 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     if (arbData.missing || !arbData.pairs) { wrap.appendChild(el("div", "arb-empty", "הלוח עוד לא נוצר. הוא יופיע אחרי הסריקה הבאה.")); return; }
     var all = arbData.pairs;
     all.forEach(function (r) { if (!r.group) r.group = r.country === "ישראל" ? "il" : "europe"; });
+    var full = all, flt = arbF(), nf = arbFCount(flt); all = all.filter(arbPass(flt));
     var isr = all.filter(function (r) { return r.group === "il"; });
     var world = all.filter(function (r) { return r.group !== "il" && r.group !== "canada" && !r.otc; });
     var cards = el("div", "arb-cards");
@@ -1957,12 +2058,21 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     wrap.appendChild(cards);
     var ok = all.filter(function (r) { return r.gap != null && !r.warn && !r.otc; });
     var hasDev = ok.filter(function (r) { return r.dev != null; }).length >= 3;
-    var top = ok.filter(function (r) { return r.group !== "canada"; }).sort(function (a, b) { return Math.abs(hasDev ? b.dev : b.gap) - Math.abs(hasDev ? a.dev : a.gap); }).slice(0, 6);
+    var top = ok.filter(function (r) { return r.group !== "canada"; }).sort(function (a, b) { return Math.abs((hasDev ? b.dev : b.gap) || 0) - Math.abs((hasDev ? a.dev : a.gap) || 0); }).slice(0, 6);
     if (top.length) {
       var s1 = el("div", "arb-sec"); s1.appendChild(el("div", "arb-sec-t", hasDev ? "החריגים: הכי רחוקים מהפער הרגיל שלהם" : "הפערים הגדולים כרגע"));
+      if (hasDev) {
+        top = top.filter(function (r) { return r.dev != null; });
+        var ds = top.map(function (r) { return r.days || 0; }), lo = Math.min.apply(null, ds), hi = Math.max.apply(null, ds), dn = lo === hi ? hi : "\u2066" + lo + "-" + hi + "\u2069";
+        s1.appendChild(el("div", "arb-ref", L("נקודת הייחוס היא המניה עצמה: הפער שלה היום מול ממוצע הפערים היומיים שלה עד היום (עד 30 ימי מסחר, כרגע " + dn + "). המספר המודגש הוא ההפרש, בנקודות אחוז.",
+          "Each stock is compared with itself: its gap today against the average of its own past daily gaps (up to 30 trading days, now " + dn + "). The bold number is the difference, in percentage points.")));
+      } else s1.appendChild(el("div", "arb-ref", L("נקודת הייחוס היא מחיר זהה בשני השווקים (פער 0). אחרי 5 ימי מסחר של נתונים ההשוואה תהיה לפער הרגיל של כל מניה.",
+        "Measured against equal prices in both markets (a gap of 0). After 5 trading days of data, each stock is compared with its own normal gap.")));
       var ch = el("div", "arb-chips");
       top.forEach(function (r) { var v = hasDev ? r.dev : r.gap, c = el("span", "arb-chip"); c.appendChild(document.createTextNode((EN ? (r.en || r.id) : r.he) + " "));
-        c.appendChild(el("b", tone(v), pct(v))); ch.appendChild(c); });
+        c.appendChild(el("b", tone(v), hasDev ? points(v) : pct(v)));
+        if (hasDev) c.appendChild(el("small", null, L("היום ", "today ") + pct(r.gap) + L(", רגיל ", ", normal ") + pct(r.avg30)));
+        ch.appendChild(c); });
       s1.appendChild(ch); wrap.appendChild(s1);
     }
     var by = {}; ok.forEach(function (r) { var c = cname(r); (by[c] = by[c] || []).push(r.gap); });
@@ -1981,7 +2091,18 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     }
     var q = el("input", "arb-search"); q.type = "search"; q.placeholder = "חיפוש מניה (שם או טיקר)"; q.value = arbQuery;
     q.addEventListener("input", function () { arbQuery = q.value; filterArb(); });
-    wrap.appendChild(q);
+    var tools = el("div", "arb-tools"), fb = el("button", "arb-fbtn" + (nf ? " is-on" : ""), L("סינון", "Filter") + (nf ? " (" + nf + ")" : "")); fb.type = "button";
+    fb.setAttribute("aria-expanded", String(arbFilterOpen)); fb.setAttribute("aria-controls", "arb-filter");
+    fb.addEventListener("click", function () { arbFilterOpen = !arbFilterOpen; renderArb(); });
+    tools.appendChild(q); tools.appendChild(fb); wrap.appendChild(tools);
+    if (arbFilterOpen) wrap.appendChild(arbFilterBox(flt, full));
+    if (nf) {
+      var st = el("div", "arb-fstat"), cl = el("button", "arb-fclear", L("ניקוי הסינון", "Clear filter")); cl.type = "button";
+      cl.addEventListener("click", function () { retWrite(ARB_F, {}); renderArb(); });
+      st.appendChild(el("span", null, L("מוצגות " + all.length + " מתוך " + full.length + " מניות. הסינון חל גם על הסיכומים למעלה.", "Showing " + all.length + " of " + full.length + " stocks. The filter also applies to the summaries above.")));
+      st.appendChild(cl); wrap.appendChild(st);
+      if (!all.length) wrap.appendChild(el("div", "arb-empty", L("אין מניות שעונות לסינון הזה.", "No stocks match this filter.")));
+    }
     var listed = function (g) { return function (r) { return r.group === g && !r.otc; }; };
     [["il", "🇮🇱 ישראל: תל אביב מול ניו יורק", all.filter(listed("il"))],
      ["asia", "🌏 אסיה ואוסטרליה", all.filter(listed("asia"))],
@@ -2007,11 +2128,11 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     if (EN) wrap.appendChild(el("div", "arb-note", "All in dollars: the home-market price is converted at the current exchange rate and the ADR ratio, and compared with the New York price. " +
       "A positive gap = New York pays more than the home market (more positive sentiment among US investors). Asian and Indian markets do not overlap with New York, so their gap also includes what happened since they closed: " +
       "there the key measure is the deviation from the 30-day average. Companies above about $5B. Japan, Norway, Chile and Colombia are missing because Google Finance has no prices for them. " +
-      "OTC and Canadian listings are left out of the summary cards. Data: Google Finance, delayed up to ~20 minutes."));
+      "OTC and Canadian listings are left out of the summary cards. Average daily turnover = average daily volume times the current price, in dollars. Data: Google Finance, delayed up to ~20 minutes."));
     else wrap.appendChild(el("div", "arb-note", "הכול בדולרים: מחיר בורסת הבית מומר לדולר לפי השער העדכני ולפי יחס ה-ADR, ומושווה למחיר בניו יורק. " +
       "פער חיובי = בניו יורק משלמים יותר מבבורסת הבית (סנטימנט חיובי יותר אצל משקיעי ארה\"ב). במניות אסיה והודו המסחר לא חופף לניו יורק, ולכן הפער כולל גם את מה שקרה מאז הסגירה שם: " +
       "המדד החשוב בהן הוא הסטייה מהממוצע של 30 יום. חברות מעל כ-5 מיליארד דולר. יפן, נורווגיה, צ'ילה וקולומביה חסרות כי Google Finance לא מספק להן מחירים. " +
-      "חברות OTC וקנדה לא נכנסות לכרטיסי הסיכום למעלה. נתונים: Google Finance, בעיכוב של עד כ-20 דקות."));
+      "חברות OTC וקנדה לא נכנסות לכרטיסי הסיכום למעלה. מחזור יומי ממוצע = כמות המניות הממוצעת ביום כפול המחיר הנוכחי, בדולרים. נתונים: Google Finance, בעיכוב של עד כ-20 דקות."));
     arbEl.scrollTop = keepScroll;
     if (hadFocus) { var qi = arbEl.querySelector(".arb-search"); if (qi) { qi.focus(); qi.setSelectionRange(qi.value.length, qi.value.length); } }
   }
@@ -2020,9 +2141,9 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
   // The free Twelve Data key and the saved tickers sit in the RETURNS_TAB repository variable (not public), so every
   // device gets them. Prices are cached on the device: a saved ticker opens at once and refreshes at most twice a day.
   var RET_VAR = "RETURNS_TAB", RET_KEY = "bahazana.ret.key", RET_LIST = "bahazana.ret.saved", RET_OPS = "bahazana.ret.pending", RET_DATA = "bahazana.ret.data.";
-  var RET_FRESH_MS = 12 * 3600000, RET_ROWS = 10;
+  var RET_FRESH_MS = 12 * 3600000, RET_STEP = 5, RET_YEARS = "bahazana.ret.years";
   var RET_TICKER = /^[A-Z0-9][A-Z0-9.\-]{0,11}$/;
-  var retEl = null, retNav = null, retNow = null, retAll = false, retMsg = null, retBusy = false, retReq = 0, retEditKey = false, retMem = {};
+  var retEl = null, retNav = null, retNow = null, retSpan = +store.get(RET_YEARS) || 10, retIns = false, retInsMem = {}, retMsg = null, retBusy = false, retReq = 0, retEditKey = false, retMem = {};
   function retRead(k, d) { try { return JSON.parse(store.get(k)) || d; } catch (e) { return d; } }
   function retWrite(k, v) { store.set(k, JSON.stringify(v)); }
   function retSaved() { var a = retRead(RET_LIST, []); return Array.isArray(a) ? a.filter(function (t) { return RET_TICKER.test(t); }) : []; }
@@ -2102,7 +2223,6 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
   function showRet(t, force) {
     var id = ++retReq, have = retMem[t] || retRead(RET_DATA + t, null);
     if (have && Array.isArray(have.c)) retMem[t] = have; else have = null;
-    if (have || t !== retNow) retAll = false;
     if (have) retNow = t;
     retMsg = null; retBusy = false;
     if (!store.get(RET_KEY)) { retNow = t; renderRet(); return; }
@@ -2143,10 +2263,28 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     var a = Math.abs(v), k = big ? 3 : 1, n = a < 3 * k ? 1 : (a < 8 * k ? 2 : 3);
     return el("td", a < 0.05 ? "ret-z" : (v > 0 ? "ret-g" : "ret-r") + n, retTxt(v));
   }
+  /* newest first. A past year with a missing month (such as the year of the IPO) is left out, the current year stays */
+  function retYears(mx) {
+    var cur = new Date().getFullYear(), out = { list: [], hidden: [] };
+    Object.keys(mx).map(Number).sort(function (a, b) { return b - a; }).forEach(function (y) {
+      var n = 0; for (var m = 0; m < 12; m++) if (mx[y].m[m] != null) n++;
+      if (n === 12 || (n && y >= cur)) out.list.push(y); else if (n) out.hidden.push(y);
+    });
+    return out;
+  }
+  function setRetSpan(n) { retSpan = n; store.set(RET_YEARS, String(n)); renderRet(); }
+  function retRange(total) {
+    var box = el("div", "ret-range"), at = Math.min(retSpan, total);
+    function b(text, n, off) { var x = el("button", "ret-btn ret-btn--ghost", text); x.type = "button"; x.disabled = off; x.addEventListener("click", function () { setRetSpan(n); }); box.appendChild(x); }
+    b(L("פחות 5", "5 fewer"), Math.max(RET_STEP, (Math.ceil(at / RET_STEP) - 1) * RET_STEP), at <= RET_STEP);
+    box.appendChild(el("span", null, L(at + " מתוך " + total + " שנים", at + " of " + total + " years")));
+    b(L("עוד 5", "5 more"), (Math.floor(at / RET_STEP) + 1) * RET_STEP, at >= total);
+    b(L("הכול", "All"), 999, at >= total);
+    return box;
+  }
   function retTable(d) {
-    var mx = retMatrix(d.c), years = Object.keys(mx).map(Number).sort(function (a, b) { return b - a; });
-    years = years.filter(function (y) { return mx[y].y != null || mx[y].m.some(function (v) { return v != null; }); });
-    var shown = retAll ? years : years.slice(0, RET_ROWS), last = d.c[d.c.length - 1][0], now = new Date();
+    var mx = retMatrix(d.c), ys = retYears(mx), years = ys.list;
+    var shown = years.slice(0, retSpan), last = d.c[d.c.length - 1][0], now = new Date();
     var open = last === now.getFullYear() + "-" + ("0" + (now.getMonth() + 1)).slice(-2);
     var mf = new Intl.DateTimeFormat(EN ? "en-US" : "he-IL", { month: "short" });
     var tb = el("table", "ret-tbl"), h = el("tr"), i;
@@ -2170,7 +2308,139 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     var ft = el("tfoot"), fr = el("tr"); fr.appendChild(el("th", null, L("ממוצע", "Average")));
     for (i = 0; i < 12; i++) fr.appendChild(retCell(cnt[i] ? sum[i] / cnt[i] : null));
     fr.appendChild(el("td")); ft.appendChild(fr); tb.appendChild(ft);
-    return { node: tb, years: years.length, open: open };
+    return { node: tb, years: years.length, hidden: ys.hidden, open: open };
+  }
+
+  /* ---- smart insights: plain statistics on the matrix, on the device. No model to download and nothing is sent out. ---- */
+  function mean(a) { return a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : null; }
+  function insRand(seed) { return function () { seed = (seed + 0x6D2B79F5) | 0; var t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+  function insShuffle(a, rnd) { for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(rnd() * (i + 1)), x = a[i]; a[i] = a[j]; a[j] = x; } return a; }
+  function insRanks(a) { var ix = a.map(function (v, i) { return i; }).sort(function (x, y) { return a[x] - a[y]; }), r = []; ix.forEach(function (i, n) { r[i] = n + 1; }); return r; }
+  /* do some calendar months keep ranking higher than others? The months of each year are ranked against each other (so one
+     extreme month cannot decide), and the result is compared with 2,000 random reorderings of the same years */
+  function insSeason(rows) {
+    if (rows.length < 5) return null;
+    var rnd = insRand(7), ranks = rows.map(insRanks);
+    function stat(rs) { var s = 0; for (var m = 0; m < 12; m++) { var t = 0; for (var i = 0; i < rs.length; i++) t += rs[i][m]; t -= rs.length * 6.5; s += t * t; } return s; }
+    var real = stat(ranks), hit = 0, N = 2000;
+    for (var k = 0; k < N; k++) { ranks.forEach(function (r) { insShuffle(r, rnd); }); if (stat(ranks) >= real) hit++; }
+    return (hit + 1) / (N + 1);
+  }
+  /* a repeating cycle of another length: the strongest echo between 2 and 60 months, against 300 shuffles of the series */
+  function insCycle(s) {
+    var n = s.length, maxLag = Math.min(60, Math.floor(n / 4)); if (n < 60) return null;
+    var mu = mean(s), z = Float64Array.from(s, function (v) { return v - mu; }), den = z.reduce(function (a, v) { return a + v * v; }, 0); if (!den) return null;
+    function best(x) { var b = [0, -1]; for (var l = 2; l <= maxLag; l++) { var c = 0; for (var i = l; i < n; i++) c += x[i] * x[i - l]; c /= den; if (c > b[1]) b = [l, c]; } return b; }
+    var real = best(z), rnd = insRand(11), hit = 0, N = 300;
+    for (var k = 0; k < N; k++) { insShuffle(z, rnd); if (best(z)[1] >= real[1]) hit++; }
+    return { lag: real[0], r: real[1], p: (hit + 1) / (N + 1) };
+  }
+  function insights(d, span) {
+    var mx = retMatrix(d.c), ys = retYears(mx).list, now = new Date(), cy = now.getFullYear(), cm = now.getMonth();
+    function use(y, m) { var v = mx[y].m[m]; return v == null || (y === cy && m === cm) ? null : v; }  // the month in progress never counts
+    var shown = ys.slice(0, span), before = ys.slice(span);
+    function month(list, m) {
+      var a = []; list.forEach(function (y) { var v = use(y, m); if (v != null) a.push({ y: y, v: v }); });
+      var v = a.map(function (x) { return x.v; }); if (!v.length) return { m: m, n: 0 };
+      var far = a.slice().sort(function (x, z) { return Math.abs(z.v) - Math.abs(x.v); })[0], av = mean(v);
+      var rest = mean(a.filter(function (x) { return x !== far; }).map(function (x) { return x.v; }));
+      return { m: m, n: v.length, avg: av, med: median(v), up: v.filter(function (x) { return x > 0; }).length, far: far,
+        lean: v.length >= 4 && Math.abs(av) >= 1 && (rest * av <= 0 || Math.abs(rest) < Math.abs(av) / 2), rest: rest };
+    }
+    var months = [], all = [], i; for (i = 0; i < 12; i++) months.push(month(shown, i));
+    shown.slice().reverse().forEach(function (y) { for (var m = 0; m < 12; m++) { var v = use(y, m); if (v != null) all.push({ y: y, m: m, v: v }); } });
+    var full = shown.filter(function (y) { for (var m = 0; m < 12; m++) if (use(y, m) == null) return false; return true; });
+    var o = { years: shown.length, from: shown[shown.length - 1], to: shown[0], months: months, n: all.length, full: full.length,
+      p: insSeason(full.map(function (y) { return mx[y].m.slice(0, 12); })) };
+    var rank = months.filter(function (x) { return x.n >= 3; }).sort(function (a, b) { return b.avg - a.avg; });
+    if (rank.length >= 6) { o.best = rank.slice(0, 2); o.worst = rank.slice(-2).reverse(); }
+    if (before.length >= 5 && o.best) { o.prior = { n: before.length, from: before[before.length - 1], to: before[0], best: month(before, o.best[0].m), worst: month(before, o.worst[0].m) };
+      o.prior.avg = mean([].concat.apply([], before.map(function (y) { return mx[y].m.filter(function (v) { return v != null; }); }))); }
+    var v = all.map(function (x) { return x.v; }); o.avg = mean(v);
+    if (v.length >= 24) {
+      o.sd = Math.sqrt(v.reduce(function (a, x) { return a + (x - o.avg) * (x - o.avg); }, 0) / (v.length - 1));
+      o.winter = mean(all.filter(function (x) { return x.m >= 10 || x.m <= 3; }).map(function (x) { return x.v; }));
+      o.summer = mean(all.filter(function (x) { return x.m >= 4 && x.m <= 9; }).map(function (x) { return x.v; }));
+      var s2 = all.slice().sort(function (a, b) { return a.v - b.v; }); o.low = s2[0]; o.high = s2[s2.length - 1];
+      var run = 0, worstRun = 0, lvl = 1, peak = 1, dd = 0, au = [], ad = [];
+      v.forEach(function (x, k) { run = x < 0 ? run + 1 : 0; worstRun = Math.max(worstRun, run); lvl *= 1 + x / 100; peak = Math.max(peak, lvl); dd = Math.min(dd, lvl / peak - 1);
+        if (k && v[k - 1] !== 0) (v[k - 1] > 0 ? au : ad).push(x); });
+      o.run = worstRun; o.dd = dd * 100; o.up = v.filter(function (x) { return x > 0; }).length;
+      if (au.length >= 10 && ad.length >= 10) {
+        var va = function (a) { var q = mean(a); return a.reduce(function (t, x) { return t + (x - q) * (x - q); }, 0) / (a.length - 1) / a.length; };
+        o.mom = { up: mean(au), down: mean(ad), t: (mean(au) - mean(ad)) / Math.sqrt(va(au) + va(ad)) };
+      }
+      o.cycle = insCycle(v);
+    }
+    if (full.length >= 3) { var fy = full.map(function (y) { return mx[y].y; }); o.yr = { n: full.length, up: fy.filter(function (x) { return x > 0; }).length,
+      cagr: (Math.pow(fy.reduce(function (a, x) { return a * (1 + x / 100); }, 1), 1 / fy.length) - 1) * 100 }; }
+    var open = d.c[d.c.length - 1][0] === cy + "-" + ("0" + (cm + 1)).slice(-2); o.next = months[open ? (cm + 1) % 12 : cm];
+    return o;
+  }
+  function insText(o) {
+    var nf = new Intl.DateTimeFormat(EN ? "en-US" : "he-IL", { month: "long" }), box = el("div");
+    function mn(m) { return nf.format(new Date(2024, m, 15)); }
+    function p(v) { return "\u2066" + retTxt(v) + "\u2069"; }
+    function of(a, b) { return L(a + " מתוך " + b, a + " of " + b); }
+    function sec(title, lines) { lines = lines.filter(Boolean); if (!lines.length) return; box.appendChild(el("h4", null, title)); var u = el("ul"); lines.forEach(function (x) { u.appendChild(el("li", null, x)); }); box.appendChild(u); }
+    var yes = o.p != null && o.p < 0.05, maybe = o.p != null && !yes && o.p < 0.15, h = el("div", "ins-head" + (yes ? " is-yes" : (maybe ? " is-maybe" : "")));
+    h.appendChild(el("b", null, o.p == null ? L("מעט מדי שנים כדי לבדוק מחזוריות", "Too few years to test for seasonality") : yes ? L("יש סימן למחזוריות לפי חודשי השנה", "There are signs of calendar seasonality")
+      : maybe ? L("רמז חלש למחזוריות, לא מספיק כדי להסתמך עליו", "A weak hint of seasonality, not enough to rely on") : L("לא נמצאה מחזוריות אמינה לפי חודשי השנה", "No reliable calendar seasonality found")));
+    var pc = Math.max(1, Math.round(o.p * 100));
+    h.appendChild(document.createTextNode(o.p == null ? L("צריך לפחות 5 שנים מלאות, ובטווח שמוצג יש " + o.full + ". אם יש עוד שנים, הוסיפו אותן למעלה.", "At least 5 full years are needed, and the range shown has " + o.full + ". If more years exist, add them above.")
+      : (yes ? L("הבדלים כאלה בין החודשים היו נוצרים במקרה רק בכ-" + pc + "% מהמקרים.", "Differences like these between months would appear by chance only about " + pc + "% of the time.")
+        : L("הבדלים כאלה בין החודשים היו נוצרים גם במקרה, בכ-" + pc + "% מהמקרים.", "Differences like these between months would also appear by chance, about " + pc + "% of the time.")) +
+        (o.full < 10 ? L(" הבדיקה נשענת על " + o.full + " שנים בלבד.", " The test rests on only " + o.full + " years.") : "")));
+    box.appendChild(h);
+
+    function line(x) { return mn(x.m) + ": " + L("ממוצע ", "average ") + p(x.avg) + L(", חציון ", ", median ") + p(x.med) + L(", חיובי ב-", ", positive in ") + of(x.up, x.n) + L(" שנים", " years") + "." +
+      (x.lean ? L(" הממוצע נשען על " + x.far.y + " (" + p(x.far.v) + "), ובלעדיה הוא ", " The average leans on " + x.far.y + " (" + p(x.far.v) + "); without it, it is ") + p(x.rest) + "." : ""); }
+    if (o.best) {
+      sec(L("החודשים החזקים", "Strongest months"), o.best.map(line)); sec(L("החודשים החלשים", "Weakest months"), o.worst.map(line));
+    }
+    if (o.prior) {
+      var hb = o.prior.best.avg > o.prior.avg, hw = o.prior.worst.avg < o.prior.avg, dash = "\u2066" + o.prior.from + "-" + o.prior.to + "\u2069";
+      sec(L("האם זה החזיק גם בשנים שלפני?", "Did it hold in earlier years too?"), [
+        L("בשנים " + dash + " החודש הממוצע היה ", "In " + dash + " the average month was ") + p(o.prior.avg) + ".",
+        mn(o.best[0].m) + ": " + p(o.prior.best.avg) + L(hb ? ", גם אז מעל הממוצע." : ", אז הוא לא בלט לטובה.", hb ? ", above average then too." : ", it did not stand out then."),
+        mn(o.worst[0].m) + ": " + p(o.prior.worst.avg) + L(hw ? ", גם אז מתחת לממוצע." : ", אז הוא לא היה חלש.", hw ? ", below average then too." : ", it was not weak then.")]);
+    }
+    box.appendChild(el("h4", null, L("התשואה הממוצעת בכל חודש", "Average return by month")));
+    var bars = el("div", "ins-m"), top = Math.max.apply(null, o.months.map(function (x) { return Math.abs(x.avg || 0); }).concat(1));
+    o.months.forEach(function (x) {
+      if (!x.n) return; var row = el("div", "arb-bar"), tr = el("div", "arb-track"), f = el("div", "arb-fill");
+      f.style.width = Math.abs(x.avg) / top * 50 + "%"; f.style.background = x.avg >= 0 ? "#25a244" : "#d93a3a"; f.style[x.avg >= 0 ? "left" : "right"] = "50%"; tr.appendChild(f);
+      row.appendChild(el("span", null, new Intl.DateTimeFormat(EN ? "en-US" : "he-IL", { month: "short" }).format(new Date(2024, x.m, 15)))); row.appendChild(tr);
+      row.appendChild(el("span", "arb-num " + tone(x.avg, 0.05), p(x.avg))); row.appendChild(el("span", null, of(x.up, x.n) + L(" חיובי", " up"))); bars.appendChild(row);
+    });
+    box.appendChild(bars);
+    if (o.sd != null) sec(L("דפוסים נוספים", "Other patterns"), [
+      L("חצאי השנה: בנובמבר עד אפריל החודש הממוצע היה ", "Half-years: the average month from November to April was ") + p(o.winter) + L(", ובמאי עד אוקטובר ", ", and from May to October ") + p(o.summer) + ".",
+      o.mom && (Math.abs(o.mom.t) >= 2 ? L("המשכיות: אחרי חודש חיובי החודש הבא הניב בממוצע ", "Momentum: after a positive month the next one averaged ") + p(o.mom.up) + L(", ואחרי חודש שלילי ", ", and after a negative month ") + p(o.mom.down) + L(". ההפרש גדול מכדי שיהיה סביר שהוא מקרי.", ". The difference is larger than chance would normally give.")
+        : L("המשכיות: חודש חיובי או שלילי לא אמר דבר ברור על החודש שאחריו (", "Momentum: a positive or negative month said nothing clear about the next one (") + p(o.mom.up) + L(" מול ", " versus ") + p(o.mom.down) + ")."),
+      o.cycle && (o.cycle.p < 0.05 ? L("מחזור באורך אחר: יש סימן לתבנית שחוזרת כל " + o.cycle.lag + " חודשים, בעוצמה " + (o.cycle.r < 0.25 ? "חלשה." : "בינונית ומעלה."), "Other cycles: there are signs of a pattern repeating every " + o.cycle.lag + " months, " + (o.cycle.r < 0.25 ? "but a weak one." : "of moderate strength or more."))
+        : L("מחזור באורך אחר: נבדקו מחזורים של חודשיים ומעלה, ולא נמצא אחד שחוזר על עצמו.", "Other cycles: lengths of two months and up were tested, and none repeats itself."))]);
+    if (o.sd != null) sec(L("סיכון ותשואה", "Risk and return"), [
+      o.yr && L("בשנים המלאות: ", "In full years: ") + p(o.yr.cagr) + L(" לשנה בממוצע מצטבר, ", " a year compounded, ") + of(o.yr.up, o.yr.n) + L(" שנים חיוביות.", " years positive."),
+      L("חודש טיפוסי זז בטווח של כ-", "A typical month moves within about ") + "\u2066±" + o.sd.toFixed(1) + "%\u2069" + L(" סביב הממוצע. ", " of the average. ") + of(o.up, o.n) + L(" חודשים היו חיוביים.", " months were positive."),
+      L("החודש הטוב ביותר: ", "Best month: ") + mn(o.high.m) + " " + o.high.y + " (" + p(o.high.v) + L("). החודש הגרוע ביותר: ", "). Worst month: ") + mn(o.low.m) + " " + o.low.y + " (" + p(o.low.v) + ").",
+      L("הירידה הגדולה ביותר משיא לשפל, לפי סופי חודשים: ", "Largest fall from peak to trough, by month ends: ") + p(o.dd) + L(". הרצף הארוך ביותר של חודשים שליליים: ", ". Longest run of negative months: ") + o.run + "."]);
+    if (o.next && o.next.n >= 3) sec(L("החודש הבא: ", "Next month: ") + mn(o.next.m), [line(o.next) + L(" זה תיאור של העבר, לא תחזית.", " This describes the past, it is not a forecast.")]);
+    box.appendChild(el("div", "ins-foot", L("הניתוח מבוסס על השנים שמוצגות (" + (o.from === o.to ? o.to : "\u2066" + o.from + "-" + o.to + "\u2069") + "), בלי החודש שעוד לא הסתיים, ומשתנה עם בחירת השנים. ", "Based on the years shown (" + (o.from === o.to ? o.to : o.from + "-" + o.to) + "), without the month in progress, and it changes with the years you pick. ") +
+      L("זהו חישוב סטטיסטי שרץ במכשיר, בלי AI.", "This is a statistical calculation that runs on your device, without AI.")));
+    return box;
+  }
+  function insBox(t, d) {
+    var box = el("div", "ins"), k = t + "|" + d.at + "|" + retSpan, have = retInsMem.k === k && retInsMem.o;
+    box.setAttribute("aria-live", "polite");
+    if (have) { box.appendChild(insText(have)); return box; }
+    var w = el("div", "ins-wait"); w.appendChild(el("span", "ins-spin")); w.appendChild(el("span", null, L("בודק את " + t + " חודש אחרי חודש...", "Checking " + t + " month by month..."))); box.appendChild(w);
+    setTimeout(function () {  // lets the waiting line paint first; the work itself takes a fraction of a second
+      if (!box.isConnected) return;
+      try { var o = insights(d, retSpan); retInsMem = { k: k, o: o }; var n = insText(o); box.innerHTML = ""; box.appendChild(n); }
+      catch (e) { box.textContent = L("לא הצלחתי לנתח את הנתונים האלה.", "These numbers could not be analysed."); }
+    }, 60);
+    return box;
   }
   function retKeyBox() {
     var s = el("div", "arb-sec"); s.appendChild(el("div", "arb-sec-t", L("הגדרה חד-פעמית: מפתח נתונים חינמי", "One-time setup: a free data key")));
@@ -2234,13 +2504,21 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
       var on = saved.indexOf(t) >= 0, sb = el("button", "ret-btn" + (on ? " ret-btn--ghost" : ""), on ? L("★ שמורה", "★ Saved") : L("☆ שמירה", "☆ Save")); sb.type = "button";
       sb.setAttribute("aria-pressed", String(on)); sb.addEventListener("click", function () { saveRet(t, !on); }); tp.appendChild(sb); s.appendChild(tp);
       var tbl = retTable(d), sc = el("div", "ret-scroll"); sc.appendChild(tbl.node); s.appendChild(sc);
-      if (tbl.years > RET_ROWS) {
-        var mr = el("button", "ret-btn ret-btn--ghost ret-more", retAll ? L("10 השנים האחרונות", "Last 10 years") : L("כל השנים (" + tbl.years + ")", "All years (" + tbl.years + ")")); mr.type = "button";
-        mr.addEventListener("click", function () { retAll = !retAll; renderRet(); }); s.appendChild(mr);
+      if (!tbl.years) sc.replaceWith(el("div", "arb-empty", L("אין עדיין שנה עם נתונים מלאים להצגה.", "There is no full year of data to show yet.")));
+      if (tbl.years > RET_STEP) s.appendChild(retRange(tbl.years));
+      if (tbl.years) {
+        var si = el("button", "ret-btn ret-smart", retIns ? L("סגירת המסקנות", "Close insights") : L("✨ מסקנות חכמות", "✨ Smart insights")); si.type = "button";
+        si.setAttribute("aria-expanded", String(retIns));
+        si.addEventListener("click", function () {
+          retIns = !retIns; renderRet();
+          var box = retIns && retEl.querySelector(".ret-smart"); if (box) box.scrollIntoView({ block: "start", behavior: "smooth" });
+        });
+        s.appendChild(si); if (retIns) s.appendChild(insBox(t, d));
       }
       wrap.appendChild(s);
       wrap.appendChild(el("div", "arb-note", L("התשואה היא שינוי מחיר הסגירה מסוף חודש לסוף חודש, מתואם לפיצולים, בלי דיבידנדים. ", "Return = change in the closing price from month end to month end, adjusted for splits, without dividends. ") +
         (tbl.open ? L("תא עם מסגרת מקווקוות: החודש הנוכחי, שעוד לא הסתיים ולא נכלל בממוצע. ", "Dashed cell: the current month, still in progress and left out of the average. ") : "") +
+        (tbl.hidden.length ? L("לא מוצגות שנים שהנתונים בהן חלקיים: ", "Years with partial data are not shown: ") + tbl.hidden.slice().reverse().join(", ") + ". " : "") +
         L("הממוצע מחושב על השנים שמוצגות. נתונים: Twelve Data.", "The average covers the years shown. Data: Twelve Data.")));
     } else if (hasKey && !retBusy && !retMsg) wrap.appendChild(el("div", "arb-empty", L("הקלידו טיקר כדי לראות את התשואה בכל חודש.", "Type a ticker to see its return in every month.")));
     if (hasKey && !retEditKey) {
