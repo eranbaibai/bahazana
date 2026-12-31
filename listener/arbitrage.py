@@ -207,6 +207,10 @@ FX = ["ILS", "TWD", "KRW", "HKD", "INR", "AUD", "EUR", "CHF", "DKK", "SEK", "GBP
 # Prices come from a Google Sheet with GOOGLEFINANCE formulas, published read-only. One request per scan, no quota.
 SHEET_ID = os.environ.get("ARB_SHEET_ID") or "16MjnlJOZPTQ76nIQVumI_CXLP3IpAtHGiyyOEma58yg"
 SHEET_URL = "https://docs.google.com/spreadsheets/d/{id}/export?format=csv&gid=1001"  # the "prices" tab
+# Second tab, "stats": symbol, marketcap, volumeavg, currency, shares (GOOGLEFINANCE). These move slowly, so the tab is
+# read a few times a day and kept in arb.enc between scans.
+STATS_URL = "https://docs.google.com/spreadsheets/d/{id}/export?format=csv&gid=1002"
+STATS_HOURS = 6
 # GOOGLEFINANCE "tradetime" is the exchange's own wall-clock time; these turn it into real UTC
 EXCHANGE_TZ = {"": "America/New_York", "OTCMKTS": "America/New_York", "TLV": "Asia/Jerusalem", "TPE": "Asia/Taipei",
                "KRX": "Asia/Seoul", "HKG": "Asia/Hong_Kong", "NSE": "Asia/Kolkata", "ASX": "Australia/Sydney",
@@ -283,6 +287,58 @@ def _fetch_sheet() -> tuple:
     return out, f"{len(out)} prices"
 
 
+def _num(x: str) -> float | None:
+    try:
+        v = float(x.replace(",", ""))
+    except ValueError:
+        return None
+    return v if v > 0 else None
+
+
+def _fetch_stats() -> tuple:
+    """{symbol: {mcap, vol, shares}} from the "stats" tab, and a short status for the log."""
+    if not SHEET_ID or SHEET_ID.startswith("__"):
+        return {}, "no sheet"
+    try:
+        r = requests.get(STATS_URL.format(id=SHEET_ID), timeout=20)
+    except requests.RequestException as exc:
+        return {}, type(exc).__name__
+    if r.status_code != 200 or "text/csv" not in r.headers.get("Content-Type", ""):
+        return {}, f"HTTP {r.status_code}"
+    rows = list(csv.reader(io.StringIO(r.content.decode("utf-8-sig"))))
+    if not rows or [x.strip() for x in rows[0][:5]] != ["symbol", "marketcap", "volumeavg", "currency", "shares"]:
+        return {}, "unexpected columns"
+    out = {}
+    for row in rows[1:]:
+        sym, mcap, vol, _cur, shares = [x.strip() for x in (row + [""] * 5)[:5]]
+        got = {k: v for k, v in (("mcap", _num(mcap)), ("vol", _num(vol)), ("shares", _num(shares))) if v}
+        if sym and got:
+            out[sym] = got
+    return out, f"{len(out)} stats"
+
+
+CAP_OUTDATED = {"XIACY"}  # Google's market cap here is far from shares times price (checked 31.12.2026)
+
+
+def _market_cap(pid: str, us: dict, home: dict, us_price: float, home_usd: float, rate: float) -> float | None:
+    """Company value in dollars. Google gives the market cap without saying in which currency: usually the home one, for
+    some companies dollars. Shares times price tells which reading is right."""
+    est = us["shares"] * us_price if us.get("shares") else (home["shares"] * home_usd if home.get("shares") else None)
+    raw = home.get("mcap") or us.get("mcap")
+    if not est:
+        return None  # no way to tell the currency: better no number than a wrong one
+    if raw and pid not in CAP_OUTDATED:
+        options = (raw, raw / rate)
+        best = min(options, key=lambda v: abs(v / est - 1))
+        if abs(best / est - 1) <= 0.35:
+            return best
+        # several share classes (Petrobras, ICBC): the count covers one class, so the whole company is worth more
+        larger = [v for v in options if est < v <= 6 * est]
+        if larger:
+            return min(larger)
+    return est
+
+
 def _local(c: dict) -> tuple:
     """(price in the main currency unit, currency)."""
     cur, div = SUBUNIT.get(c.get("cur", ""), (c.get("cur", ""), 1))
@@ -306,6 +362,15 @@ def run(prev_dir: Path, out_dir: Path, key: bytes, encrypt, decrypt, log=print) 
     cache.update(fresh)
     cache = {s: c for s, c in cache.items() if s in set(symbols)}
     fetched, failed = len(fresh), len(symbols) - len(fresh)
+
+    stats, stats_at, stats_status = prev.get("stats") or {}, prev.get("stats_at") or 0, "kept"
+    if now - stats_at > STATS_HOURS * 3600:
+        new, stats_status = _fetch_stats()
+        for sym, v in new.items():  # an empty cell keeps the last good value
+            stats[sym] = {**stats.get(sym, {}), **v}
+        if new:
+            stats_at = now
+    stats = {s: v for s, v in stats.items() if s in set(symbols)}
 
     def fx(cur: str) -> float | None:
         if cur == "USD":
@@ -338,6 +403,11 @@ def run(prev_dir: Path, out_dir: Path, key: bytes, encrypt, decrypt, log=print) 
                    home_chg=round((home["price"] / home["prev"] - 1) * 100, 2) if home.get("prev") else None,
                    parity_usd=round(parity_usd, 4), parity_local=round(us["price"] / ratio * rate, 4),
                    gap=round(gap, 2), synced=synced)
+        us_st, home_st = stats.get(us_sym, {}), stats.get(home_sym, {})
+        cap = _market_cap(pid, us_st, home_st, us["price"], hp / rate, rate)
+        row.update(mcap=round(cap) if cap else None,  # all three in dollars; turnover = average daily volume x price
+                   us_adv=round(us_st["vol"] * us["price"]) if us_st.get("vol") else None,
+                   home_adv=round(home_st["vol"] * hp / rate) if home_st.get("vol") else None)
         oldest = min(us.get("time") or now, home.get("time") or now)
         if now - oldest > STALE_DAYS * 86400:
             row["warn"] = "המחיר לא התעדכן מאז " + datetime.fromtimestamp(oldest, tz=timezone.utc).strftime("%d.%m.%Y") + ": כמעט אין מסחר"
@@ -347,23 +417,25 @@ def run(prev_dir: Path, out_dir: Path, key: bytes, encrypt, decrypt, log=print) 
             # one value a day: the last like-for-like reading, or for markets that never overlap, the latest one
             if synced or not overlap:
                 history.setdefault(pid, {})[today] = round(gap, 2)
-            past = [v for d, v in sorted(history.get(pid, {}).items()) if d < today][-30:]
+            # weekend readings only repeat Friday's gap, so they stay out of the stock's own normal
+            before = [v for d, v in sorted(history.get(pid, {}).items()) if d < today and datetime.strptime(d, "%Y-%m-%d").weekday() < 5]
+            past = before[-30:]
             if len(past) >= 5:
                 avg = sum(past) / len(past)
                 row.update(avg30=round(avg, 2), dev=round(gap - avg, 2), days=len(past))
-            yday = [v for d, v in sorted(history.get(pid, {}).items()) if d < today]
-            if yday:
-                row["yday"] = yday[-1]
+            if before:
+                row["yday"] = before[-1]
         pairs.append(row)
 
     cut = (now_dt - timedelta(days=HISTORY_DAYS)).strftime("%Y-%m-%d")
     history = {k: {d: v for d, v in h.items() if d >= cut} for k, h in history.items()}
     data = {"updated": now_dt.isoformat(), "pairs": pairs, "history": history, "cache": cache,
+            "stats": stats, "stats_at": stats_at,
             "fx": {c: fx(c) for c in FX}, "fetch": {"ok": fetched, "missing": failed, "status": status}}
     if not any("gap" in r for r in pairs) and prev.get("pairs"):
         data["pairs"], data["stale"] = prev["pairs"], True  # nothing came back: keep showing the last good board
     (out_dir / "arb.enc").write_text(json.dumps(encrypt(key, json.dumps(data, ensure_ascii=False))))
-    stats = {"pairs": sum(1 for r in pairs if "gap" in r), "of": len(PAIRS), "sheet": status,
+    result = {"pairs": sum(1 for r in pairs if "gap" in r), "of": len(PAIRS), "sheet": status,
              "suspect": sum(1 for r in pairs if r.get("warn"))}
-    log(f"arbitrage: {stats['pairs']}/{stats['of']} pairs, sheet: {status}")
-    return stats
+    log(f"arbitrage: {result['pairs']}/{result['of']} pairs, sheet: {status}, market cap and volume: {stats_status}")
+    return result
