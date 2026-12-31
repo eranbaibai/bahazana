@@ -58,11 +58,26 @@ QUERIES = [
     ("@EUROPE", f'(ECB OR eurozone OR EU OR Germany OR France OR UK OR Ukraine) {_TOP}'),
 ]
 
+# an official act or actor, or the economy as a whole: without one of these, a headline about a company is that company's news
+OFFICIAL = re.compile(
+    r"\b(tariffs?|export (controls?|curbs?|ban|rules?|licen[cs]\w+)|curbs?|bans?|banned|sanction\w*|blacklist\w*|entity list|embargo|quotas?|"
+    r"government|regulators?|ministry|commission|antitrust|congress|senate|white house|pentagon|commerce department|treasury|trump|xi|beijing|"
+    r"washington|brussels|eu|court|law|bill|fed|fomc|ecb|boj|pboc|bank of (japan|korea|england)|inflation|gdp|exports|economy|"
+    r"trade (deal|talks|war)|rare earths?|markets?|stocks|nikkei|kospi|hang seng|stoxx|s&p|nasdaq|dow)\b", re.I)
+
+
+def _company_story(core, title: str) -> bool:
+    """The headline names a followed company and nothing official: it belongs in that stock's chat, not in a region's."""
+    head = re.sub(r"\s+-\s+[^-]{2,60}$", "", title)
+    return not OFFICIAL.search(head) and any(core._title_names(t, m["name"]).search(head) for t, m in core.WATCHLIST.items() if len(m["name"]) > 2)
+
+
 # kinds of page that never carry market news, on top of the general list in listen.py
 JUNK = re.compile(
     r"(\bsavings (interest )?rates?\b|\bmortgage (and refinance )?(interest )?rates? today\b|\bcd rates\b|\bapy\b|\bcredit cards?\b|"
     r"\b(weekly|daily|price|technical) (forecast|analysis|outlook)\b|\b(xau|eur|gbp|aud|usd|nzd)/(usd|jpy|chf|cad|gbp)\b|"
     r"\bcricket\b|\bpsl\b|\bfootball\b|\bbitcoin price\b|\bhoroscope\b|\bcrossword\b|\bphotos?:|\bin pictures\b|\bopinion\b|\bpodcast\b|"
+    r"\bexchange rate - \b|\bmarkets wrap\b|\bat close of trade\b|\bin \d* ?charts\b|^commentary:|\bwinners and losers\b|\bhow to thrive\b|"
     r"\bletters? to the editor\b|\bobituary\b|\brecipe\b)", re.I)
 STRONG = re.compile(
     r"\b(fed|fomc|ecb|boj|pboc|bank of (japan|korea|england)|rates?|inflation|cpi|pce|payrolls|jobless|jobs report|gdp|recession|"
@@ -83,23 +98,24 @@ You get numbered headlines from world news. He reads four chats:
  @ASIA = developed Asia: Japan, South Korea, Taiwan, Singapore, Australia.
  @CHINA = everything about China and Hong Kong and the US-China dynamic: tariffs, export controls, chips, rare earths, sanctions, Taiwan tension, Chinese economy and policy.
  @EUROPE = the euro area, the EU, the UK, Switzerland and the Nordics: ECB, Bank of England, EU regulation of US companies, energy, the war in Ukraine as far as it moves markets.
-Only two kinds of story may reach him: (a) news that can plausibly move the US stock market or a major US sector, or (b) news from these areas that matters to a stock on his WATCHLIST below. When in doubt, reject.
+Only one kind of story may reach him: an act of a government, a central bank or a regulator, an official economic figure, a military or energy event, or a large market move, that can plausibly move the US stock market, a major US sector or a stock on his WATCHLIST below. He complains that much of what he gets is unrelated. When in doubt, reject.
 Your training data is older than these headlines. Never reject or correct a headline because an office holder, a rate level, an index level or an event differs from what you remember.
 
 Return JSON only:
-{"results":[{"i":<n>,"topic":"@US"|"@ASIA"|"@CHINA"|"@EUROPE"|"none","score":1-5,"category":"<rates|inflation|jobs|growth|trade|chips|policy|geopolitics|currency|energy|markets>","affects":["<TICKER>"],"duplicate":true|false,"he":"..."}]}
+{"results":[{"i":<n>,"topic":"@US"|"@ASIA"|"@CHINA"|"@EUROPE"|"none","score":1-5,"subject":"official|economy|market|geopolitics|company|other","category":"<rates|inflation|jobs|growth|trade|chips|policy|geopolitics|currency|energy|markets>","affects":["<TICKER>"],"duplicate":true|false,"he":"..."}]}
 
-topic: the ONE chat where the story belongs. US-China stories go to @CHINA. A story about one US company with no macro or regional angle is "none": he has a separate chat for each stock.
+topic: the ONE chat where the story belongs. US-China stories go to @CHINA. A story about one company is "none", wherever it happens and also when the company is on the WATCHLIST: he has a separate chat for each stock. Oracle, Tesla or Nvidia doing business, cutting jobs, selling, building or being sued in China is company news and not China news. Only an official act aimed at a company or an industry (an export ban, a tariff, sanctions, an antitrust ruling) belongs here.
+subject: what the headline is about. official = an act or a statement of a government, central bank or regulator; economy = an official figure; market = an index, bond, currency or commodity move; geopolitics = war, military or diplomacy; company = one company's own affairs, whatever the country.
 score, by the effect on US stocks and never by how dramatic the headline sounds:
  5 = a new fact that moves the whole market or a major sector: a rate decision, or a clear change of policy signal, by the Fed, the ECB or the Bank of Japan; the actual figure of a top US release (CPI, PCE, payrolls, GDP); tariffs, export controls or sanctions announced, imposed, struck down or removed; a trade deal signed or collapsed; a change of Fed chair or a concrete step against the Fed's independence; a military escalation or an energy shock that hits markets; currency intervention.
  4 = a new fact with a clear, nameable channel to US stocks: a Fed governor or president giving a new view on rates; a second-tier US release that clearly surprised; major Chinese, Japanese, Korean, Taiwanese or euro-area data that surprised (for example chip exports); a formal EU action against a large US company; a concrete step in a pending tariff or chip rule; a fall or rise of about 2% or more in a major foreign index, or a sharp currency or bond move, with its cause; a policy that directly hits a WATCHLIST stock.
- 3 = relevant background without a new fact: previews and week-ahead pieces, bank forecasts for next year, routine market wraps, repeated positions of politicians, polls.
- 2 = local politics, small data, small index moves, items on currencies or gold without a new cause, explainers, opinion, history.
+ 3 = relevant background without a new fact: previews and week-ahead pieces, repeated positions of politicians, polls.
+ 2 = a routine daily market report (stocks slip, yields edge up, the dollar holds, oil falls on inventories), a strategist's or a bank's forecast, reactions to an event he was already told of, a country outside these areas, local politics, small data, small index moves, items on currencies or gold without a new cause, explainers, opinion, history.
  1 = not financial, consumer finance, sport, crime, promotion.
 A politician repeating a known position is 3 at most; an order, a signature, a vote, a ruling or a named date is what makes it 4 or 5.
 A story that is old by its own wording relative to TODAY scores 1.
 affects: tickers from the WATCHLIST that this story directly touches through a channel you could state in one sentence (at most 5, the most affected first). Only tickers that appear in the WATCHLIST. A story that moves the whole market equally gets [].
-duplicate: judge by EVENT, not by wording. True when a RECENT headline, or an earlier item in this list, already told him of the same event, also when the outlet, the angle or a detail differs. False when the event itself moved on: decided, signed, reversed, blocked, a new figure or a new date. A new monthly or weekly release is a new event.
+duplicate: judge by EVENT, not by wording. True when a RECENT headline, or an earlier item in this list, already told him of the same event, also when the outlet, the angle or a detail differs, and also when it is the market's reaction, an analysis, an explainer or one more quote from it: ten headlines about the same Fed minutes or the same tariff are one event. False when the event itself moved on: decided, signed, reversed, blocked, a new figure or a new date. A new monthly or weekly release is a new event.
 An item whose Source is "Federal Reserve" is the Fed's own speech, testimony or release; its Excerpt is taken from the text. Score it by what the excerpt says about rates, inflation, the balance sheet or large-bank capital: a new or changed view by the chair is 5, by another governor 4; a rule that materially changes capital for the largest US banks is 4; ceremonial remarks, payments, community and consumer topics are 1-2. Its "he" names the speaker and the main point made.
 he: only when score >= {MIN} and not duplicate and topic is not "none": one natural Hebrew headline (up to ~16 words) that states the fact with its key number. Company names and tickers in English, numbers as digits. Do not add an effect that the headline does not state. Otherwise "".
 Return JSON only."""
@@ -151,6 +167,8 @@ def collect(core, seen_key) -> tuple:
             if core._date_problem(pub) or core._stated_date_too_old(f"{title} {link}"):
                 continue
             if JUNK.search(title) or core._is_junk({"headline": title, "source": ""}):
+                continue
+            if _company_story(core, title):
                 continue
             src = e.get("source") or {}
             one = {"title": title, "url": link, "keys": [key], "pub": pub, "topic": topic, "outlets": {src.get("title") or ""},
@@ -283,14 +301,15 @@ def _rate(core, state: dict, scan, alerts: List[dict], learned: dict, may_rate: 
             score = max(1, min(5, int(r.get("score", 2))))
         except (TypeError, ValueError):
             score = 2
+        company = not s.get("fed") and str(r.get("subject") or "").lower().strip() == "company"
         topic, dup = str(r.get("topic") or "").strip().upper(), r.get("duplicate", False) in (True, "true", 1)
         if topic not in TOPICS or dup or score < min(KEEP_FILTERED_SCORE, core.AI_MIN_SCORE):
             continue
-        keep = score >= core.AI_MIN_SCORE
-        cat = str(r.get("category") or "").lower().strip()
+        keep = score >= core.AI_MIN_SCORE and not company
+        cat = "off_topic" if company else str(r.get("category") or "").lower().strip()
         it = {"ticker": topic, "kind": "news", "source": "News Wire", "headline": s["title"], "summary": "", "url": s["url"],
               "published": s["pub"].isoformat(), "first_seen": now.isoformat(), "ai_score": score, "ai_keep": 1 if keep else 0,
-              "ai_category": cat if cat in CATEGORY_HE else "other"}
+              "ai_category": cat if cat in core.CATEGORY_HE else "other"}
         if s.get("fed"):
             it.update(source="Federal Reserve", fed=True, fh_summary=s["text"])
         he = str(r.get("he") or "").strip()

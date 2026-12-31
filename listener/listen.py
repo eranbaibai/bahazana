@@ -160,7 +160,7 @@ CATEGORY_HE = {
     "product": "מוצר", "partnership": "שיתוף פעולה / חוזה", "management": "הנהלה",
     "capital": "הון, דיבידנד ורכישה עצמית", "index": "מדדים", "sector": "ענף ומאקרו",
     **topics.CATEGORY_HE,
-    "market_chatter": "רעש שוק", "off_topic": "לא קשור לחברה", "duplicate": "כפילות", "other": "אחר", "unscored": "לא דורג",
+    "market_chatter": "רעש שוק", "minor": "שולי", "off_topic": "לא קשור", "duplicate": "כפילות", "other": "אחר", "unscored": "לא דורג",
 }
 
 JUNK_PATTERNS = [
@@ -191,6 +191,19 @@ JUNK_PATTERNS += [
     r"holzer & holzer|howard g\.? smith|frank r\.? cruz|khang & khang|block & leviton|edelson lechtzin|ademi|"
     r"brodsky & smith|monteverde|halper sadeh|kaskela|wohl & fruchter|levi korsinsky)\b",
 ]
+# Machine-made pages and price chatter, taken from the real search results of 31 December 2026
+JUNK_PATTERNS += [
+    r"\bstock (under|out)performs\b.{0,60}\bcompetitors\b", r"\b(than|the) (the )?(broader|general|overall) market\b",
+    r"\(tah\)", r"\beuronext:2", r"\bstock forecasts\b", r"\bstock quotes?\b", r"\blatest stock news\b",
+    r"^form (3|4|5|144)\b", r"\bsec form (fwp|424b\d?|3|4|5|144)\b", r"\binsider sold shares\b", r"\bstock sold by\b",
+    r"\blinked notes\b", r"\bnotes (tied|linked) to\b", r"^guarantor:", r"\bconsensus price target\b", r"\b12.month price target\b",
+    r"\bnew (12|twelve)-month (high|low)\b", r"^\d+ etfs? (add|cut|sell)", r"\bholding history\b", r"\bdividend analysis\b",
+    r"\bovervalued or undervalued\b", r"\b(undervalued|overvalued|too expensive)\b.{0,40}\?", r"\bthe investment case for\b",
+    r"\b(19|20)\d\d .{3,40} for sale \(", r"\(rating (up|down)grade\)", r"\blive score\b", r"^prediction:", r"\bwhat you should know\b",
+    r"\boptions spot-on\b", r"\bearnings warrant your attention\b",
+    r"\bwhy (is|are) .{2,45} (stock|shares) .{0,25}\b(today|now|rallying|climbing|rising|falling|sliding)\b",
+    r"\bwhy .{2,45} (stock|shares) (is|are|was|were) .{0,30}\b(today|(mon|tues|wednes|thurs|fri)day)\b",
+]
 JUNK_SOURCES = ["motley fool", "fool.com", "zacks", "investorplace", "247wallst", "24/7 wall st", "coincodex",
                 "trefis", "robinhood", "tipranks"]
 
@@ -203,6 +216,10 @@ An item whose Source is "SEC filing" is the company's own filing with the SEC; i
 An item whose Source starts with "YouTube" is a video; its headline is the video title and its Excerpt the video description. An interview in which the company's CEO, CFO, chairman or founder states something new (guidance, numbers, a deal, a plan, a clear position on a key issue) scores 4; the company's own earnings call, investor day or major launch event scores 4-5 by what is disclosed; a talk with no new information, a general market show segment, a reaction or explainer clip, a highlight reel or an advert scores 1-2.
 A story that is old by its own wording - it reports a month, quarter or event clearly in the past relative to TODAY - is not news: score 1.
 Repeating a story he was already told is the worst outcome of all: a miss costs him one headline, a repeat costs him trust.
+
+THE TEST for a score of 4 or 5: the headline itself states a new, concrete fact, and an analyst covering this company would have to note it. If the fact is about another company, a whole industry, a building, a venue, a driver, a user or a customer, and this company is only named along the way, set about_company to false.
+"Named in headline: NO" means the headline does not name the company. Then about_company is true only when the headline's subject is a product, unit or brand that belongs to it.
+Low value whatever the wording: what a fund or a famous investor bought or sold, a commentator's view of the share, a small local contract, permit or property deal, crime involving the company's drivers, users or premises, and an analyst's view that comes without a new rating or price target.
 
 You get numbered headlines, each tagged with the company it was found for, and RECENT headlines already delivered per company.
 Return JSON only:
@@ -738,7 +755,8 @@ class Scan:
         return feedparser.parse(r.content).entries if r is not None else None
 
     def rss(self, ticker: str, name: str) -> None:
-        entries = self._gnews(f'"{name}" OR "{ticker} stock" when:1d')
+        # a name of one or two letters matches people and places, so such a stock is searched only together with the word "stock"
+        entries = self._gnews(f'"{ticker} stock" when:1d' if len(name) <= 2 else f'"{name}" OR "{ticker} stock" when:1d')
         if entries is None:
             self.errors += 1
             self.news_failed.append(ticker)
@@ -790,6 +808,12 @@ def _title_names(ticker: str, name: str) -> "re.Pattern":
     alts = "|".join(re.escape(n) if len(n) <= 5 else f"(?i:{re.escape(n)})" for n in names) or re.escape(name)
     tick = rf"|(?<![A-Za-z0-9]){re.escape(ticker)}(?![A-Za-z0-9])" if len(ticker) >= 3 else ""
     return re.compile(rf"(?<![A-Za-z0-9])(?:{alts})(?![A-Za-z0-9]){tick}")
+
+
+def _named(it: dict) -> bool:
+    """Whether the headline itself (without the publisher at its end) names the company it was found for."""
+    head = re.sub(r"\s+-\s+[^-]{2,60}$", "", it.get("headline") or "")
+    return bool(_title_names(it["ticker"], WATCHLIST[it["ticker"]]["name"]).search(head))
 
 
 def _short_names(ticker: str, name: str) -> List[str]:
@@ -1205,6 +1229,7 @@ def classify(items: List[dict], recent: Dict[str, List[str]], paused: bool = Fal
         lines = [f"[{n}] Company: {WATCHLIST[it['ticker']]['name']} ({it['ticker']}) | Published: {(it.get('published') or 'unknown')[:16]}"
                  + (f" | Headline: {it['he']} | Source: SEC filing | Excerpt: {it['excerpt']}" if it["kind"] == "sec" else
                     f" | Headline: {it['headline']} | Source: {it['source']}"
+                    + ("" if it.get("official") or it.get("yt") or _named(it) else " | Named in headline: NO")
                     + (f" | Excerpt: {(it.get('fh_summary') or '')[:400]}" if it.get("yt") else "")) for n, it in enumerate(chunk)]
         rec = []
         for t in tickers:  # the ten latest, plus any older one that a new item resembles, so the AI can compare them
@@ -1466,6 +1491,85 @@ def add_briefs(alerts: List[dict]) -> dict:
     return {"todo": len(todo), "texts": len(ready), "done": done}
 
 
+# ---------------------------------------------------------------- the last check before something is shown
+TOLD_HOURS = 72           # how far back a story counts as already told
+FINAL_BATCH = 20          # items in one request
+FINAL_MAX_CALLS = 2       # per scan; what is left over is checked in the next one
+FINAL_HOURS = 48          # items on the board that were never checked (older, or the AI did not answer) are checked up to this age
+FINAL_DROP = {"repeat": "duplicate", "passing": "off_topic", "wrong_chat": "off_topic", "minor": "minor", "talk": "market_chatter"}
+
+FINAL_PROMPT = """You are the last editor before news reaches a professional investor in large US-listed stocks. A first filter already let these items through, and it lets too much through. He complains about three things: the same story again from another outlet, items that only mention the company, and items in a macro or region chat that have nothing to do with it.
+Each item names its chat: a stock, or one of the topic chats US macro, Developed Asia, China, Europe.
+ALREADY TOLD lists what he has seen, oldest first, each with an id. The items to check have ids too. An item can repeat an ALREADY TOLD line or an item above it.
+
+For every item give one verdict:
+ keep = the item brings a new, concrete fact that belongs in its chat.
+ repeat = the same event was already told: another outlet, angle, detail, reaction, analysis, market move because of it, or a fuller account of it. Not a repeat when the event moved on (decided, signed, blocked, reversed, completed, a new figure, a new date). Give in "of" the id of the line that told it. Without such an id it is not a repeat.
+ passing = stock chat: the fact is about someone or something else and the company is only named.
+ wrong_chat = topic chat: the story is about one company (its products, deals, results, staff, shares or lawsuits) and not about a government, a central bank, an economy or a whole market; or it does not concern that region. A company as the TARGET of an official act (export ban, sanctions, tariff, antitrust ruling) does belong.
+ minor = true and new, but too small to change how anyone values the company or the market.
+ talk = opinion, forecast, preview, explainer, recap, a commentator's or fund's view, or a price move without a new cause.
+Results, guidance, acquisitions, a new rating or target by a known bank, a regulator's decision, a change of CEO or CFO, a rate decision, an official figure or a new tariff are never "minor" or "talk".
+If you are not sure, keep. Your training data is older than these headlines: never drop one because a name, level or event differs from what you remember.
+Return JSON only: {"results":[{"id":<id>,"verdict":"keep|repeat|passing|wrong_chat|minor|talk","of":<id or null>}]}"""
+
+
+def final_check(alerts: List[dict], learned: dict) -> dict:
+    """A second look at everything about to be shown, next to what was already told. What it turns down moves to the
+    filtered panel, it is never deleted. Without an answer from the AI the items stay as they are and are asked about
+    again in the next scan, so a fault here can never hide news."""
+    now = datetime.now(timezone.utc)
+    shown = [a for a in alerts if a.get("ai_keep", 1) and (a.get("created_at") or "") >= (now - timedelta(hours=TOLD_HOURS)).isoformat()]
+    fresh = (now - timedelta(hours=FINAL_HOURS)).isoformat()
+    todo = [a for a in shown if a.get("kind") == "news" and not a.get("checked") and not a.get("fed") and a.get("vote") != 1
+            and a["created_at"] >= fresh]
+    stats = {"todo": len(todo), "checked": 0, "dropped": 0}
+    if not AI_API_KEY:
+        return stats
+    # the newest first; inside a request the oldest leads, so that the first account of a story is the one that stays
+    batches = [sorted(todo[max(0, end - FINAL_BATCH):end], key=lambda a: a["id"]) for end in range(len(todo), 0, -FINAL_BATCH)]
+    for n, batch in enumerate(batches[:FINAL_MAX_CALLS]):
+        if AI_STATE["daily_quota"] or AI_STATE["rate_limited"]:
+            break
+        if n or AI_STATE["calls"]:
+            time.sleep(10)  # free tiers allow only a few requests per minute
+        chats, ids, by_id = {a["ticker"] for a in batch}, {a["id"] for a in batch}, {a["id"]: a for a in shown}
+        any_topic = any(topics.is_topic(t) for t in chats)
+        told = [a for a in shown if a.get("ai_keep", 1) and a["id"] not in ids
+                and (a["ticker"] in chats or (any_topic and topics.is_topic(a["ticker"])))][-150:]
+        line = lambda a: f"[{a['id']}] {_about(a)}: " + ((a.get("he") or a["headline"]) if a.get("kind") == "sec" else a["headline"])
+        user = (f"TODAY (UTC): {now:%Y-%m-%d %H:%M}\n\nALREADY TOLD:\n" + ("\n".join(map(line, told)) or "(none)")
+                + "\n\nITEMS TO CHECK:\n" + "\n".join(line(a) + f" | Published: {(a.get('published') or '')[:16]}" for a in batch))
+        votes = FEEDBACK_BLOCK + (topics._feedback(sys.modules[__name__], learned) if any_topic else "")
+        out = ai_call(user, system=FINAL_PROMPT + votes)
+        for r in (out or {}).get("results") or [] if isinstance((out or {}).get("results"), list) else []:
+            try:
+                a, verdict = by_id[int(r["id"])], str(r.get("verdict") or "").lower().strip()
+            except (TypeError, ValueError, KeyError, AttributeError):
+                continue
+            if a["id"] not in ids or a.get("checked"):
+                continue
+            a["checked"] = 1
+            stats["checked"] += 1
+            if verdict not in FINAL_DROP or (a.get("ai_score") == 5 and verdict in ("minor", "talk")):
+                continue
+            topic = topics.is_topic(a["ticker"])
+            if verdict == "repeat":  # believed only when it points at an earlier line of the same chat that is still shown
+                try:
+                    old = by_id[int(r.get("of"))]
+                except (TypeError, ValueError, KeyError):
+                    continue
+                if old["id"] >= a["id"] or not old.get("ai_keep", 1) or \
+                        not (old["ticker"] == a["ticker"] or (topic and topics.is_topic(old["ticker"]))):
+                    continue
+            if (verdict == "wrong_chat") != topic and verdict in ("wrong_chat", "passing"):
+                continue
+            cat = FINAL_DROP[verdict]
+            a.update(ai_keep=0, ai_category=cat, category_he=CATEGORY_HE[cat])
+            stats["dropped"] += 1
+    return stats
+
+
 def trim(alerts: List[dict], cutoff: str) -> List[dict]:
     """Everything shown stays for KEEP_DAYS; filtered items get the room that is left, newest first. Order is kept."""
     fresh = [a for a in alerts if a["created_at"] >= cutoff]
@@ -1578,7 +1682,7 @@ def main() -> None:
     news_failed = {t: int(fails_before.get(t, 0)) + 1 for t in scan.news_failed}
 
     # classify
-    since = (datetime.now(timezone.utc) - timedelta(hours=36)).isoformat()
+    since = (datetime.now(timezone.utc) - timedelta(hours=TOLD_HOURS)).isoformat()
 
     # clean the board: where a story already shown was retold later, hide the retelling
     shown_titles: Dict[str, List[str]] = {}
@@ -1666,14 +1770,20 @@ def main() -> None:
     # merge + prune
     now = datetime.now(timezone.utc).isoformat()
     next_id = max((a["id"] for a in alerts), default=0) + 1
-    kept = 0
     for it in rated:
         it.pop("sec_score", None)
         it.update(id=next_id, created_at=now, category_he=CATEGORY_HE.get(it.get("ai_category") or "", ""))
         next_id += 1
         alerts.append(it)
-        kept += 1 if it.get("ai_keep", 1) else 0
     cutoff = (datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)).isoformat()
+    final_stats: dict = {}
+    if not paused_until:
+        try:
+            final_stats = final_check(alerts, learned)
+        except Exception as exc:  # noqa: BLE001 - the last check must never stop the news
+            print(f"final check error: {type(exc).__name__}")
+    print(f"final check: {final_stats}")
+    kept = sum(1 for it in rated if it.get("ai_keep", 1))
     alerts = trim(alerts, cutoff)
     for a in alerts:
         if not a.get("ai_keep", 1):
@@ -1698,7 +1808,7 @@ def main() -> None:
         "watchlist": [{"t": t, "n": m["name"], "added": bool(m.get("added")), "sec": bool(m.get("cik"))} for t, m in WATCHLIST.items()], "learned": {"rules_he": learned.get("rules_he") or [], "at": learned.get("at"),
                                          "votes_used": learned.get("votes_used", 0)},
         "scan_seconds": round(time.time() - t0), "waiting_for_ai": len(unrated), "translated_old": translated,
-        "ai_paused_until": paused_until or None, "ai_calls": AI_STATE["calls"], "briefs": brief_stats,
+        "ai_paused_until": paused_until or None, "ai_calls": AI_STATE["calls"], "briefs": brief_stats, "final_check": final_stats,
         "ai_exhausted": exhausted_until, "ai_errors": AI_STATE["errors"][-6:], "ai_models_used": sorted(AI_STATE["used"]),
         "ai_fail_streak": 0 if ai_stats.get("ai_ok") else int(prev_meta.get("ai_fail_streak", 0)) + 1, "dropped_unrated": dropped, **ai_stats,
     }
