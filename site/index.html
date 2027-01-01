@@ -758,6 +758,14 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
 .ret-z { background:#eceff1; }
 .ret-part { outline:2px dashed #54656f; outline-offset:-2px; }
 .ret-more { display:block; margin:10px auto 0; }
+.ret-mode { display:flex; gap:4px; background:#e9edef; border-radius:12px; padding:4px; margin-bottom:10px; }
+.ret-mode button { flex:1; border:0; border-radius:9px; background:transparent; color:#3b4a54; font:inherit; font-size:14px; font-weight:600; padding:8px 6px; cursor:pointer; }
+.ret-mode button[aria-pressed=true] { background:#fff; color:#111b21; box-shadow:0 1px 2px rgba(11,20,26,.18); }
+.ret-sum { font-size:13.5px; line-height:1.6; color:#3b4a54; margin:0 0 10px; }
+.ret-tbl.is-diff td[data-k] { cursor:pointer; } .ret-tbl td.is-pick { outline:2px solid #111b21; outline-offset:-2px; }
+.ret-pick { min-height:1.6em; margin-top:8px; text-align:center; font-size:13.5px; color:#111b21; }
+.ret-tlv { border:0; background:transparent; color:#008069; font:inherit; font-size:13.5px; font-weight:700; cursor:pointer; padding:8px 2px; }
+.ret-file { display:block; width:100%; box-sizing:border-box; margin:0 0 10px; font:inherit; font-size:14px; padding:10px; border:1px dashed #9fb0b8; border-radius:12px; background:#fafbfc; }
 .ret-range { display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:8px; margin-top:12px; font-size:13.5px; color:#3b4a54; }
 .ret-range .ret-btn { padding:8px 13px; font-size:14px; }
 .ret-smart { display:block; width:100%; margin-top:12px; padding:12px 16px; }
@@ -2142,7 +2150,8 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
   // device gets them. Prices are cached on the device: a saved ticker opens at once and refreshes at most twice a day.
   var RET_VAR = "RETURNS_TAB", RET_KEY = "bahazana.ret.key", RET_LIST = "bahazana.ret.saved", RET_OPS = "bahazana.ret.pending", RET_DATA = "bahazana.ret.data.";
   var RET_FRESH_MS = 12 * 3600000, RET_STEP = 5, RET_YEARS = "bahazana.ret.years";
-  var RET_TICKER = /^[A-Z0-9][A-Z0-9.\-]{0,11}$/;
+  var RET_TICKER = /^(TLV:)?[A-Z0-9][A-Z0-9.\-]{0,11}$/;
+  var TLV_PUSH = "bahazana.ret.tlvpush", TLV_MAX = 40, tlvBox = null, tlvSeen = {};  // tlvBox: the open Tel Aviv panel, { sym, msg }
   var retEl = null, retNav = null, retNow = null, retSpan = +store.get(RET_YEARS) || 10, retIns = false, retInsMem = {}, retMsg = null, retBusy = false, retReq = 0, retEditKey = false, retMem = {};
   function retRead(k, d) { try { return JSON.parse(store.get(k)) || d; } catch (e) { return d; } }
   function retWrite(k, v) { store.set(k, JSON.stringify(v)); }
@@ -2159,9 +2168,132 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     if (!retNav) retNav = navOpen(function () { retNav = null; retEl.hidden = true; });
     var saved = retSaved();
     if (!retNow && saved.length) showRet(saved[0]); else renderRet();
-    syncRet();
+    syncRet(); tlvPush();
   }
   function closeRet() { retEl.hidden = true; if (retNav) { var d = retNav; retNav = null; d(); } }
+
+  /* ---- Tel Aviv stocks: no free feed carries their history, so it comes from the history file that the exchange's own
+     site gives away for each stock. The file is read on the device, and only the month-end closes are kept ---- */
+  function isTlv(t) { return /^TLV:/.test(t || ""); }
+  function retName(t) { return isTlv(t) ? t.slice(4) + L(" (ת\"א)", " (TLV)") : t; }
+  function tlvVar(t) { return "RETURNS_TLV_" + t.slice(4).replace(/[^A-Z0-9]/g, "_"); }
+  function tlvDecode(buf) {
+    var u = new Uint8Array(buf);
+    if (u[0] === 0x50 && u[1] === 0x4B) throw { text: L("זה קובץ אקסל. באתר הבורסה בחרו להוריד CSV.", "This is an Excel file. On the exchange's site, choose the CSV download.") };
+    if (u[0] === 0xFF && u[1] === 0xFE) return new TextDecoder("utf-16le").decode(u);
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(u); } catch (e) { return new TextDecoder("windows-1255").decode(u); }
+  }
+  function tlvRows(text) {
+    var rows = [], row = [], cell = "", q = false, first = text.slice(0, 5000), sep = "\t";
+    if (first.split("\t").length < 5) sep = first.split(";").length > first.split(",").length ? ";" : ",";
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += c; i++; } else q = false; } else cell += c; }
+      else if (c === '"' && !cell.trim()) { q = true; cell = ""; } else if (c === sep) { row.push(cell.trim()); cell = ""; }
+      else if (c === "\n") { row.push(cell.trim()); rows.push(row); row = []; cell = ""; } else if (c !== "\r" && c !== "\uFEFF") cell += c;
+    }
+    row.push(cell.trim()); rows.push(row); return rows;
+  }
+  function tlvParse(text) {
+    var rows = tlvRows(text), bad = { text: L("לא מצאתי בקובץ עמודות של תאריך ושער נעילה. ודאו שזה קובץ הנתונים ההיסטוריים של המניה מאתר הבורסה.", "No date and closing price columns in this file. Make sure it is the stock's historical data file from the exchange's site.") };
+    var di = -1, ci = -1, adj = false, h = 0;
+    for (; h < Math.min(rows.length, 30) && ci < 0; h++) {
+      di = rows[h].findIndex(function (x) { return /^(תאריך|date|trade date|trading date)/i.test(x); }); if (di < 0) continue;
+      var close = function (x) { return /נעילה|סגירה|clos/i.test(x) && !/%|שינוי|change/i.test(x); };
+      ci = rows[h].findIndex(function (x) { return close(x) && /מתואם|adj/i.test(x); }); adj = ci >= 0;
+      if (ci < 0) ci = rows[h].findIndex(close);
+    }
+    if (ci < 0) throw bad;
+    var days = [], us = false, eu = false;
+    rows.slice(h).forEach(function (r) {
+      var v = parseFloat(String(r[ci] || "").replace(/[,\s₪]/g, "")), d = String(r[di] || "").split(/[ T]/)[0], m; if (!(v > 0)) return;
+      if ((m = /^(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})$/.exec(d))) days.push([+m[1], +m[2], +m[3], v]);
+      else if ((m = /^(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4}|\d{2})$/.exec(d))) { if (+m[1] > 12) eu = true; if (+m[2] > 12) us = true; days.push([+m[3] + (m[3].length === 2 ? 2000 : 0), 0, 0, v, +m[1], +m[2]]); }
+    });
+    if (eu && us) throw bad;
+    days = days.map(function (x) { return x.length === 4 ? x : (us ? [x[0], x[4], x[5], x[3]] : [x[0], x[5], x[4], x[3]]); })
+      .filter(function (x) { return x[1] >= 1 && x[1] <= 12 && x[2] >= 1 && x[2] <= 31; })
+      .map(function (x) { return [x[0] + "-" + ("0" + x[1]).slice(-2) + "-" + ("0" + x[2]).slice(-2), x[3]]; })
+      .sort(function (a, b) { return a[0] < b[0] ? -1 : 1; });
+    var by = {}; days.forEach(function (x) { by[x[0].slice(0, 7)] = +x[1].toPrecision(6); });
+    var c = Object.keys(by).sort().map(function (k) { return [k, by[k]]; });
+    if (!c.length) throw bad;
+    if (c.length < 2) throw { text: L("בקובץ יש רק חודש אחד. באתר הבורסה בחרו תקופה ארוכה, משנת 2000 ועד היום, ולחצו על סינון לפני ההורדה.", "The file has one month only. On the exchange's site pick a long period, from 2000 to today, and filter before downloading.") };
+    return { at: Date.now(), c: c, last: days[days.length - 1][0], adj: adj };
+  }
+  /* a file taken in the middle of a month: once that month is over, its half month must not pass for a whole one */
+  function tlvView(d) {
+    var now = new Date(), cur = now.getFullYear() + "-" + ("0" + (now.getMonth() + 1)).slice(-2), lm = d.c[d.c.length - 1][0], got = new Date(d.at);
+    var cut = lm < cur && lm === got.getFullYear() + "-" + ("0" + (got.getMonth() + 1)).slice(-2);
+    return { at: d.at, last: d.last, adj: d.adj, tlv: true, old: lm < cur, ex: L("הבורסה בתל אביב", "Tel Aviv Stock Exchange"), c: cut && d.c.length > 2 ? d.c.slice(0, -1) : d.c };
+  }
+  function tlvPack(d) {
+    var by = {}, v = [], y = +d.c[0][0].slice(0, 4), m = +d.c[0][0].slice(5), end = d.c[d.c.length - 1][0], k; d.c.forEach(function (x) { by[x[0]] = x[1]; });
+    do { k = y + "-" + ("0" + m).slice(-2); v.push(by[k] || 0); if (++m > 12) { m = 1; y++; } } while (k < end);
+    return { at: d.at, last: d.last, adj: d.adj, from: d.c[0][0], v: v };
+  }
+  function tlvUnpack(p) {
+    if (!p || !p.at || !Array.isArray(p.v) || !/^\d{4}-\d{2}$/.test(p.from)) return null;
+    var y = +p.from.slice(0, 4), m = +p.from.slice(5), c = [];
+    p.v.forEach(function (v) { if (v > 0) c.push([y + "-" + ("0" + m).slice(-2), v]); if (++m > 12) { m = 1; y++; } });
+    return c.length > 1 ? { at: p.at, last: p.last, adj: p.adj, c: c } : null;
+  }
+  function tlvPush() {  // files wait on the device until they reach the shared (not public) variables
+    if (!fbAuth) return;
+    retRead(TLV_PUSH, []).forEach(function (t) {
+      var d = retRead(RET_DATA + t, null); if (!d) return;
+      readVar(tlvVar(t)).then(function (r) { return r.exists && r.data.at > d.at ? null : writeVar(tlvVar(t), r.exists, tlvPack(d)); })
+        .then(function () { retWrite(TLV_PUSH, retRead(TLV_PUSH, []).filter(function (x) { return x !== t; })); }).catch(function () {});
+    });
+  }
+  function showTlv(t) {
+    var id = ++retReq, have = retRead(RET_DATA + t, null) || null;
+    retMsg = null; tlvBox = null; retNow = t; retBusy = false; if (have) retMem[t] = tlvView(have); else delete retMem[t];
+    var ask = fbAuth && !tlvSeen[t] && retRead(TLV_PUSH, []).indexOf(t) < 0;
+    if (!ask) { if (!have) tlvBox = { sym: t.slice(4) }; renderRet(); return; }
+    retBusy = !have; renderRet();
+    readVar(tlvVar(t)).then(function (r) { tlvSeen[t] = 1; return tlvUnpack(r.data); }, function () { return null; }).then(function (d) {
+      if (d && (!have || d.at > have.at)) { retWrite(RET_DATA + t, d); retMem[t] = tlvView(d); }
+      if (id !== retReq) return;
+      retBusy = false; if (!retMem[t]) tlvBox = { sym: t.slice(4) };
+      renderRet();
+    });
+  }
+  function tlvLoad(sym, file) {
+    var t = "TLV:" + sym;
+    if (file.size > 8e6) { tlvBox.msg = L("הקובץ גדול מדי.", "The file is too large."); renderRet(); return; }
+    if (retSaved().indexOf(t) < 0 && retSaved().filter(isTlv).length >= TLV_MAX) { tlvBox.msg = L("אפשר לשמור עד " + TLV_MAX + " מניות מתל אביב.", "Up to " + TLV_MAX + " Tel Aviv stocks can be saved."); renderRet(); return; }
+    new Response(file).arrayBuffer().then(function (b) {
+      var d = tlvParse(tlvDecode(b)), old = retRead(RET_DATA + t, null);
+      if (old && old.c[0][0] < d.c[0][0] && !confirm(L("הקובץ החדש מתחיל ב-" + d.c[0][0] + ", והנתונים השמורים מתחילים ב-" + old.c[0][0] + ". להחליף?", "The new file starts at " + d.c[0][0] + " and the saved data starts at " + old.c[0][0] + ". Replace it?"))) return;
+      retWrite(RET_DATA + t, d); retReq++; retMem[t] = tlvView(d); retNow = t; tlvBox = null; retMsg = null; retBusy = false;
+      var p = retRead(TLV_PUSH, []); if (p.indexOf(t) < 0) p.push(t); retWrite(TLV_PUSH, p);
+      if (retSaved().indexOf(t) < 0) saveRet(t, true); else renderRet();
+      tlvPush();
+    }).catch(function (e) { if (!tlvBox) tlvBox = { sym: sym }; tlvBox.msg = (e && e.text) || L("לא הצלחתי לקרוא את הקובץ.", "The file could not be read."); renderRet(); });
+  }
+  function tlvPanel() {
+    var s = el("div", "arb-sec"), known = retSaved().indexOf("TLV:" + tlvBox.sym) >= 0 && retMem["TLV:" + tlvBox.sym];
+    s.appendChild(el("div", "arb-sec-t", known ? L("עדכון הנתונים של ", "Update the data of ") + tlvBox.sym : L("מניה מתל אביב: טעינה חד-פעמית של קובץ", "A Tel Aviv stock: load a file once")));
+    var ol = el("ol", "ret-steps"), li = el("li"), a = el("a", null, L("פתחו את אתר הבורסה", "Open the exchange's site")); a.href = "https://www.tase.co.il/he"; a.target = "_blank"; a.rel = "noopener noreferrer";
+    li.appendChild(a); li.appendChild(document.createTextNode(L(", חפשו את המניה ובחרו \"נתונים היסטוריים\"", ", search for the stock and choose \"נתונים היסטוריים\" (historical data)"))); ol.appendChild(li);
+    ol.appendChild(el("li", null, L("בחרו תקופה משנת 2000 ועד היום, לחצו \"סנן רשימה\" ואז \"הורדת נתונים\" בפורמט CSV", "Pick a period from 2000 to today, press \"סנן רשימה\" (filter) and then \"הורדת נתונים\" (download) as CSV")));
+    ol.appendChild(el("li", null, L("כתבו כאן את הסימול ובחרו את הקובץ", "Type the symbol here and choose the file"))); s.appendChild(ol);
+    var q = el("input", "ret-in ret-in--tlv"), f = el("input", "ret-file"); q.dir = "ltr"; q.style.width = "100%"; q.style.marginBottom = "8px"; q.style.textTransform = "uppercase"; q.maxLength = 12; q.autocomplete = "off"; q.spellcheck = false;
+    q.placeholder = L("סימול באנגלית, למשל POLI", "Symbol, e.g. POLI"); q.setAttribute("aria-label", L("סימול בתל אביב", "Tel Aviv symbol")); q.value = tlvBox.sym || "";
+    q.addEventListener("input", function () { tlvBox.sym = q.value.trim().toUpperCase().replace(/^TLV:/, ""); });
+    f.type = "file"; f.setAttribute("aria-label", L("קובץ הנתונים ההיסטוריים", "Historical data file"));
+    f.addEventListener("change", function () {
+      var file = f.files && f.files[0]; if (!file) return; var sym = tlvBox.sym || "";
+      if (!/^[A-Z0-9][A-Z0-9.\-]{0,11}$/.test(sym)) { tlvBox.msg = L("כתבו קודם את הסימול באנגלית, למשל POLI, ואז בחרו שוב את הקובץ.", "Type the symbol first, e.g. POLI, and then choose the file again."); renderRet(); return; }
+      tlvLoad(sym, file);
+    });
+    s.appendChild(q); s.appendChild(f);
+    if (tlvBox.msg) { var m = el("div", "ret-msg is-err", tlvBox.msg); m.setAttribute("role", "alert"); s.appendChild(m); }
+    s.appendChild(el("div", "arb-ref", L("הקובץ נקרא במכשיר. סוף כל חודש נשמר, ומסתנכרן למכשירים האחרים שלכם.", "The file is read on this device. Month-end prices are saved and synced to your other devices.")));
+    var x = el("button", "ret-btn ret-btn--ghost", L("סגירה", "Close")); x.type = "button"; x.addEventListener("click", function () { tlvBox = null; renderRet(); }); s.appendChild(x);
+    return s;
+  }
 
   /* saved list and key: changes are queued on the device and merged into the shared variable */
   function applyRetOps(list, ops) {
@@ -2185,7 +2317,7 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
         if (k && !(now.key && now.key !== sentKey)) store.set(RET_KEY, k);
         retWrite(RET_LIST, list);
         if (!retEl || retEl.hidden) return;
-        if (!hadKey && k && !retNow && list.length) showRet(list[0]);
+        if (!retNow && !tlvBox && !retMsg && list.length && (store.get(RET_KEY) || isTlv(list[0]))) showRet(list[0]);
         else if ((!hadKey && k) || before !== JSON.stringify(list)) renderRet();
       });
     }).catch(function () {});  // offline or no permission: the device copy still works, and the queue is sent next time
@@ -2193,7 +2325,12 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
   function saveRet(t, on) {
     var list = retSaved().filter(function (x) { return x !== t; }); if (on) list.push(t);
     retWrite(RET_LIST, list);
-    if (on && retMem[t]) retWrite(RET_DATA + t, retMem[t]); else if (!on) store.del(RET_DATA + t);
+    if (on && retMem[t] && !isTlv(t)) retWrite(RET_DATA + t, retMem[t]); else if (!on) store.del(RET_DATA + t);
+    if (!on && isTlv(t)) {
+      delete retMem[t]; delete tlvSeen[t]; if (retNow === t) retNow = null;
+      retWrite(TLV_PUSH, retRead(TLV_PUSH, []).filter(function (x) { return x !== t; }));
+      if (fbAuth) gh("DELETE", tlvVar(t)).catch(function () {});
+    }
     var ops = retRead(RET_OPS, {}); ops.t = ops.t || {}; ops.t[t] = on ? 1 : 0; retWrite(RET_OPS, ops);
     renderRet(); syncRet();
   }
@@ -2204,11 +2341,11 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     if (code === 401) return { key: true, text: L("מפתח הנתונים לא תקין. הדביקו אותו שוב.", "The data key is not valid. Paste it again.") };
     if (code === 429) return { text: L("הגעתם למגבלת השליפות (8 בדקה, 800 ביום). נסו שוב בעוד דקה.", "Request limit reached (8 a minute, 800 a day). Try again in a minute.") };
     if (code === 403) return { text: L(t + " לא כלולה בתוכנית החינמית של ספק הנתונים.", t + " is not included in the data provider's free plan.") };
-    if (code === 400 || code === 404) return { text: L("לא נמצאו נתונים עבור " + t + ". בדקו את הטיקר (מניות וקרנות סל בארה\"ב).", "No data for " + t + ". Check the ticker (US stocks and ETFs).") };
+    if (code === 400 || code === 404) return { text: L("לא נמצאו נתונים בארה\"ב עבור " + t + ". אם היא נסחרת בתל אביב, לחצו על \"מניה מתל אביב\".", "No US data for " + t + ". If it trades in Tel Aviv, press \"Tel Aviv stock\".") };
     return { text: L("ספק הנתונים לא זמין כרגע. נסו שוב מאוחר יותר.", "The data provider is not available right now. Try again later.") };
   }
-  function fetchRet(t) {
-    var u = "https://api.twelvedata.com/time_series?interval=1month&outputsize=5000&order=asc&adjust=splits&country=" + encodeURIComponent("United States") +
+  function fetchRet(t, where) {
+    var u = "https://api.twelvedata.com/time_series?interval=1month&outputsize=5000&order=asc&adjust=splits" + (where != null ? where : "&country=" + encodeURIComponent("United States")) +
       "&symbol=" + encodeURIComponent(t) + "&apikey=" + encodeURIComponent(store.get(RET_KEY) || "");
     return fetch(u, { cache: "no-store", referrerPolicy: "no-referrer" }).then(function (r) {
       return r.json().catch(function () { return null; }).then(function (j) {
@@ -2220,13 +2357,61 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
       });
     }, function () { throw { text: L("אין חיבור לספק הנתונים. בדקו את הרשת ונסו שוב.", "Could not reach the data provider. Check the connection and try again.") }; });
   }
+  function retFresh(d) { return Date.now() - d.at < RET_FRESH_MS && new Date(d.at).getMonth() === new Date().getMonth(); }  // a new month always reloads
+
+  /* ---- comparison with the S&P 500, through SPY (the index itself is not in the free plan). For a Tel Aviv stock the
+     index is turned into shekels first, so that both sides are in the same currency ---- */
+  var RET_DIFF = "bahazana.ret.diff", retDiff = store.get(RET_DIFF) === "1", retBench = {}, retBenchErr = null, retBenchBusy = false;
+  function benchOf(k) { var b = retBench[k] || retRead(RET_DATA + k, null); if (b && Array.isArray(b.c)) return (retBench[k] = b); return null; }
+  function needBench(t) { return isTlv(t) ? ["@SPY", "@USDILS"] : ["@SPY"]; }
+  function loadBench(t) {
+    if (retBenchBusy || !store.get(RET_KEY)) return;
+    var miss = needBench(t).filter(function (k) { var b = benchOf(k); return !b || !retFresh(b); }); if (!miss.length) return;
+    retBenchBusy = true; retBenchErr = null;
+    Promise.all(miss.map(function (k) {
+      return (k === "@SPY" ? fetchRet("SPY", "&mic_code=ARCX") : fetchRet("USD/ILS", "")).then(function (d) { retBench[k] = d; retWrite(RET_DATA + k, d); });
+    })).catch(function (e) { retBenchErr = { at: Date.now(), t: t, text: (e && e.text) || L("נתוני המדד לא נטענו.", "The index data did not load.") }; })
+      .then(function () { retBenchBusy = false; if (retEl && !retEl.hidden && retDiff) renderRet(); });
+  }
+  /* { mx: differences in percentage points, me / sp: the two matrices } or null while something is missing */
+  function diffOf(t, d) {
+    var spy = benchOf("@SPY"), fx = isTlv(t) ? benchOf("@USDILS") : null; if (!spy || (isTlv(t) && !fx)) return null;
+    var now = new Date(), cur = now.getFullYear() + "-" + ("0" + (now.getMonth() + 1)).slice(-2), mine = d.c, c = spy.c;
+    if (fx) { var by = {}; fx.c.forEach(function (v) { by[v[0]] = v[1]; }); c = c.filter(function (v) { return by[v[0]]; }).map(function (v) { return [v[0], v[1] * by[v[0]]]; });
+      mine = mine.filter(function (v) { return v[0] < cur; }); }  // the file and the index stop on different days of the month in progress
+    var me = retMatrix(mine), sp = retMatrix(c), mx = {};
+    Object.keys(me).forEach(function (y) {
+      var a = 1, b = 1, n = 0, o = mx[y] = { m: [], y: null, me: null, sp: null };
+      for (var m = 0; m < 12; m++) {
+        var u = me[y].m[m], w = sp[y] && sp[y].m[m]; if (u == null || w == null) continue;
+        o.m[m] = u - w; a *= 1 + u / 100; b *= 1 + w / 100; n++;
+      }
+      if (n) { o.me = (a - 1) * 100; o.sp = (b - 1) * 100; o.y = o.me - o.sp; }  // the same months on both sides, also in a partial year
+    });
+    return { mx: mx, me: me, sp: sp, from: c.length ? c[0][0] : "", ils: !!fx };
+  }
+  function diffSummary(t, df, shown) {
+    var n = 0, win = 0, a = 1, b = 1, months = 0, up = 0, now = new Date();
+    shown.forEach(function (y) {
+      var o = df.mx[y], k = 0; for (var m = 0; m < 12; m++) if (o.m[m] != null && !(y === now.getFullYear() && m === now.getMonth())) { k++; months++; if (o.m[m] > 0) up++; }
+      if (k === 12) { n++; if (o.y > 0) win++; a *= 1 + o.me / 100; b *= 1 + o.sp / 100; }
+    });
+    var p = function (v) { return "\u2066" + retTxt(v) + "\u2069"; }, name = retName(t), s = "";
+    if (n) s = L(name + " עקפה את המדד ב-" + win + " מתוך " + n + " שנים מלאות וב-" + up + " מתוך " + months + " חודשים. ", name + " beat the index in " + win + " of " + n + " full years and in " + up + " of " + months + " months. ") +
+      L("תשואה שנתית ממוצעת בשנים המלאות: ", "Average yearly return in the full years: ") + p((Math.pow(a, 1 / n) - 1) * 100) + L(" מול ", " versus ") + p((Math.pow(b, 1 / n) - 1) * 100) + L(" במדד.", " for the index.");
+    return s;
+  }
+  function setRetDiff(on) { retDiff = on; store.set(RET_DIFF, on ? "1" : "0"); retBenchErr = null; renderRet(); }
+
   function showRet(t, force) {
+    if (isTlv(t)) { showTlv(t); return; }
+    tlvBox = null;
     var id = ++retReq, have = retMem[t] || retRead(RET_DATA + t, null);
     if (have && Array.isArray(have.c)) retMem[t] = have; else have = null;
     if (have) retNow = t;
     retMsg = null; retBusy = false;
     if (!store.get(RET_KEY)) { retNow = t; renderRet(); return; }
-    if (have && !force && Date.now() - have.at < RET_FRESH_MS) { renderRet(); return; }
+    if (have && !force && retFresh(have)) { renderRet(); return; }
     retBusy = true; renderRet();
     fetchRet(t).then(function (d) {
       retMem[t] = d;
@@ -2282,12 +2467,12 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     b(L("הכול", "All"), 999, at >= total);
     return box;
   }
-  function retTable(d) {
-    var mx = retMatrix(d.c), ys = retYears(mx), years = ys.list;
+  function retTable(d, df) {
+    var mx = df ? df.mx : retMatrix(d.c), ys = retYears(mx), years = ys.list;
     var shown = years.slice(0, retSpan), last = d.c[d.c.length - 1][0], now = new Date();
     var open = last === now.getFullYear() + "-" + ("0" + (now.getMonth() + 1)).slice(-2);
     var mf = new Intl.DateTimeFormat(EN ? "en-US" : "he-IL", { month: "short" });
-    var tb = el("table", "ret-tbl"), h = el("tr"), i;
+    var tb = el("table", "ret-tbl" + (df ? " is-diff" : "")), h = el("tr"), i;
     h.appendChild(el("th", null, L("שנה", "Year")));
     for (i = 0; i < 12; i++) h.appendChild(el("th", null, mf.format(new Date(2024, i, 15))));
     h.appendChild(el("th", null, L("שנתי", "Year")));
@@ -2299,16 +2484,17 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
         var v = mx[y].m[m], cell = retCell(v), part = open && y === now.getFullYear() && m === now.getMonth();
         if (part && v != null) { cell.classList.add("ret-part"); cell.title = L("החודש עוד לא הסתיים", "Month in progress"); }
         else if (v != null) { sum[m] = (sum[m] || 0) + v; cnt[m] = (cnt[m] || 0) + 1; }
+        if (df && v != null) cell.setAttribute("data-k", y + "-" + m);
         r.appendChild(cell);
       }
-      var yc = retCell(mx[y].y, true); yc.classList.add("ret-year"); r.appendChild(yc);
+      var yc = retCell(mx[y].y, true); yc.classList.add("ret-year"); if (df && mx[y].y != null) yc.setAttribute("data-k", y + "-y"); r.appendChild(yc);
       body.appendChild(r);
     });
     tb.appendChild(body);
     var ft = el("tfoot"), fr = el("tr"); fr.appendChild(el("th", null, L("ממוצע", "Average")));
     for (i = 0; i < 12; i++) fr.appendChild(retCell(cnt[i] ? sum[i] / cnt[i] : null));
     fr.appendChild(el("td")); ft.appendChild(fr); tb.appendChild(ft);
-    return { node: tb, years: years.length, hidden: ys.hidden, open: open };
+    return { node: tb, years: years.length, shown: shown, hidden: ys.hidden, open: open && !(df && d.tlv) };
   }
 
   /* ---- smart insights: plain statistics on the matrix, on the device. No model to download and nothing is sent out. ---- */
@@ -2434,7 +2620,7 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     var box = el("div", "ins"), k = t + "|" + d.at + "|" + retSpan, have = retInsMem.k === k && retInsMem.o;
     box.setAttribute("aria-live", "polite");
     if (have) { box.appendChild(insText(have)); return box; }
-    var w = el("div", "ins-wait"); w.appendChild(el("span", "ins-spin")); w.appendChild(el("span", null, L("בודק את " + t + " חודש אחרי חודש...", "Checking " + t + " month by month..."))); box.appendChild(w);
+    var w = el("div", "ins-wait"); w.appendChild(el("span", "ins-spin")); w.appendChild(el("span", null, L("בודק את " + retName(t) + " חודש אחרי חודש...", "Checking " + retName(t) + " month by month..."))); box.appendChild(w);
     setTimeout(function () {  // lets the waiting line paint first; the work itself takes a fraction of a second
       if (!box.isConnected) return;
       try { var o = insights(d, retSpan); retInsMem = { k: k, o: o }; var n = insText(o); box.innerHTML = ""; box.appendChild(n); }
@@ -2466,7 +2652,7 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     var head = el("div", "arb-head"), back = el("button", "arb-back", L("→ חזרה", "← Back")); back.type = "button";
     back.addEventListener("click", closeRet); head.appendChild(back);
     var tt = el("div"); tt.appendChild(el("div", "arb-h1", L("תשואות חודשיות", "Monthly returns")));
-    tt.appendChild(el("div", "arb-sub", L("מניות וקרנות סל בארה\"ב", "US stocks and ETFs"))); head.appendChild(tt); retEl.appendChild(head);
+    tt.appendChild(el("div", "arb-sub", L("ארה\"ב ותל אביב", "US and Tel Aviv"))); head.appendChild(tt); retEl.appendChild(head);
     var wrap = el("div", "arb-wrap"); retEl.appendChild(wrap);
     var hasKey = !!store.get(RET_KEY), saved = retSaved();
     if (!hasKey || retEditKey) wrap.appendChild(retKeyBox());
@@ -2482,12 +2668,17 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
         q.value = ""; q.blur(); showRet(t);
       });
     }
+    if (tlvBox) wrap.appendChild(tlvPanel());
+    else {
+      var tb = el("button", "ret-tlv", L("+ מניה מתל אביב", "+ Tel Aviv stock")); tb.type = "button";
+      tb.addEventListener("click", function () { tlvBox = { sym: "" }; retMsg = null; renderRet(); }); wrap.appendChild(tb);
+    }
     if (saved.length) {
       var sv = el("div", "ret-saved"); sv.appendChild(el("span", "ret-saved-t", L("שמורות:", "Saved:")));
       saved.forEach(function (t) {
-        var c = el("span", "ret-chip" + (t === retNow ? " is-on" : "")), o = el("button", "ret-chip-t", t), x = el("button", "ret-chip-x", "×");
+        var c = el("span", "ret-chip" + (t === retNow ? " is-on" : "")), o = el("button", "ret-chip-t", retName(t)), x = el("button", "ret-chip-x", "×");
         o.type = x.type = "button"; x.setAttribute("aria-label", L("הסרת " + t + " מהשמורות", "Remove " + t + " from saved"));
-        o.addEventListener("click", function () { showRet(t); }); x.addEventListener("click", function () { saveRet(t, false); });
+        o.addEventListener("click", function () { showRet(t); }); x.addEventListener("click", function () { if (isTlv(t) && !confirm(L("להסיר את " + retName(t) + "? כדי להחזיר אותה צריך לטעון שוב את הקובץ.", "Remove " + retName(t) + "? To bring it back, the file has to be loaded again."))) return; saveRet(t, false); });
         c.appendChild(o); c.appendChild(x); sv.appendChild(c);
       });
       wrap.appendChild(sv);
@@ -2498,12 +2689,45 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
     if (d) {
       var s = el("div", "arb-sec"), tp = el("div", "ret-top"), nm = el("div", "ret-name"), t = retNow;
       var w = (liveList() || []).filter(function (x) { return x.t === t; })[0];
-      nm.appendChild(document.createTextNode(t + (w && w.n ? " · " + w.n : "")));
-      nm.appendChild(el("small", null, [d.ex, L("שינוי באחוזים", "percent change"), L("עודכן ", "updated ") + clock(new Date(d.at).toISOString())].filter(Boolean).join(" · ")));
+      nm.appendChild(document.createTextNode(retName(t) + (w && w.n ? " · " + w.n : "")));
+      nm.appendChild(el("small", null, [d.ex, L("שינוי באחוזים", "percent change"), d.tlv ? L("נתונים עד ", "data to ") + d.last.split("-").reverse().map(Number).join(".") : L("עודכן ", "updated ") + clock(new Date(d.at).toISOString())].filter(Boolean).join(" · ")));
       tp.appendChild(nm);
       var on = saved.indexOf(t) >= 0, sb = el("button", "ret-btn" + (on ? " ret-btn--ghost" : ""), on ? L("★ שמורה", "★ Saved") : L("☆ שמירה", "☆ Save")); sb.type = "button";
-      sb.setAttribute("aria-pressed", String(on)); sb.addEventListener("click", function () { saveRet(t, !on); }); tp.appendChild(sb); s.appendChild(tp);
-      var tbl = retTable(d), sc = el("div", "ret-scroll"); sc.appendChild(tbl.node); s.appendChild(sc);
+      sb.setAttribute("aria-pressed", String(on)); sb.addEventListener("click", function () { saveRet(t, !on); });
+      if (d.tlv) { sb = el("button", "ret-btn" + (d.old ? "" : " ret-btn--ghost"), L("עדכון נתונים", "Update data")); sb.type = "button"; sb.addEventListener("click", function () { tlvBox = { sym: t.slice(4) }; retEl.scrollTop = 0; renderRet(); }); }
+      tp.appendChild(sb); s.appendChild(tp);
+      var canDiff = t !== "SPY", df = null, wait = false;
+      if (canDiff) {
+        var md = el("div", "ret-mode"); md.setAttribute("role", "group"); md.setAttribute("aria-label", L("תצוגה", "View"));
+        [[false, L("תשואה", "Return")], [true, L("הפרש מול S&P 500", "Gap to S&P 500")]].forEach(function (o) {
+          var x = el("button", null, o[1]); x.type = "button"; x.setAttribute("aria-pressed", String(retDiff === o[0]));
+          x.addEventListener("click", function () { if (retDiff !== o[0]) setRetDiff(o[0]); }); md.appendChild(x);
+        });
+        s.appendChild(md);
+        if (retDiff) {
+          df = diffOf(t, d); wait = !df;
+          if (!retBenchErr || (retBenchErr.t !== t && Date.now() - retBenchErr.at > 60000)) loadBench(t);
+          if (wait) {
+            s.appendChild(el("div", "ret-msg" + (retBenchBusy ? "" : " is-err"), retBenchBusy ? L("טוען את נתוני המדד...", "Loading the index data...")
+              : !hasKey ? L("להשוואה צריך את מפתח הנתונים החינמי (בראש העמוד).", "The comparison needs the free data key (top of the page).")
+              : (retBenchErr ? retBenchErr.text + " " : "") + L("בינתיים מוצגת התשואה הרגילה.", "The plain return is shown meanwhile.")));
+            if (!retBenchBusy && hasKey) { var rt = el("button", "ret-tlv", L("ניסיון נוסף", "Try again")); rt.type = "button"; rt.addEventListener("click", function () { retBenchErr = null; renderRet(); }); s.appendChild(rt); }
+          }
+        }
+      }
+      var tbl = retTable(d, df), sc = el("div", "ret-scroll"); if (df) { var su = diffSummary(t, df, tbl.shown); if (su) s.appendChild(el("div", "ret-sum", su)); }
+      sc.appendChild(tbl.node); s.appendChild(sc);
+      if (df && tbl.years) {
+        var pk = el("div", "ret-pick", L("לחיצה על תא מציגה את שתי התשואות.", "Press a cell to see both returns.")); pk.setAttribute("aria-live", "polite"); s.appendChild(pk);
+        tbl.node.addEventListener("click", function (e) {
+          var c = e.target.closest && e.target.closest("td[data-k]"); if (!c) return;
+          var was = tbl.node.querySelector(".is-pick"); if (was) was.classList.remove("is-pick"); c.classList.add("is-pick");
+          var k = c.getAttribute("data-k").split("-"), y = +k[0], all = k[1] === "y", a = all ? df.mx[y].me : df.me[y].m[+k[1]], b = all ? df.mx[y].sp : df.sp[y].m[+k[1]];
+          var pair = function (n, v) { return "\u2066" + n + " " + retTxt(v) + "\u2069"; };  // name and number stay together in Hebrew
+          pk.textContent = (all ? y : new Intl.DateTimeFormat(EN ? "en-US" : "he-IL", { month: "long" }).format(new Date(2024, +k[1], 15)) + " " + y) + ": " +
+            [pair(isTlv(t) ? t.slice(4) : t, a), pair("S&P 500", b), L("הפרש ", "gap ") + "\u2066" + retTxt(a - b) + "\u2069"].join(" · ");
+        });
+      }
       if (!tbl.years) sc.replaceWith(el("div", "arb-empty", L("אין עדיין שנה עם נתונים מלאים להצגה.", "There is no full year of data to show yet.")));
       if (tbl.years > RET_STEP) s.appendChild(retRange(tbl.years));
       if (tbl.years) {
@@ -2513,14 +2737,21 @@ html:not([dir=ltr]) .ret-in--tic:placeholder-shown { direction:rtl; }
           retIns = !retIns; renderRet();
           var box = retIns && retEl.querySelector(".ret-smart"); if (box) box.scrollIntoView({ block: "start", behavior: "smooth" });
         });
-        s.appendChild(si); if (retIns) s.appendChild(insBox(t, d));
+        s.appendChild(si); if (retIns) {
+          if (df) s.appendChild(el("div", "arb-ref", L("המסקנות מתייחסות לתשואת המניה עצמה, לא להפרש מהמדד.", "The insights are about the stock's own return, not its gap to the index.")));
+          s.appendChild(insBox(t, d));
+        }
       }
       wrap.appendChild(s);
-      wrap.appendChild(el("div", "arb-note", L("התשואה היא שינוי מחיר הסגירה מסוף חודש לסוף חודש, מתואם לפיצולים, בלי דיבידנדים. ", "Return = change in the closing price from month end to month end, adjusted for splits, without dividends. ") +
+      var dn = !df ? "" : L("כל תא הוא תשואת המניה פחות תשואת S&P 500 באותה תקופה, בנקודות אחוז: ירוק = המניה עקפה את המדד. המדד נמדד לפי קרן הסל SPY, בלי דיבידנדים, החל מ-", "Each cell is the stock's return minus the S&P 500's return in the same period, in percentage points: green = the stock beat the index. The index is measured by the SPY ETF, without dividends, from ") + df.from.slice(0, 4) + ". " +
+        (df.ils ? L("המדד הומר לשקלים לפי שער הדולר בסוף כל חודש, והחודש הנוכחי לא נכלל. אם השער המתואם של הבורסה כולל דיבידנדים, ההפרש נוטה מעט לטובת המניה. ", "The index is converted to shekels at each month-end dollar rate, and the current month is left out. If the exchange's adjusted price includes dividends, the gap leans slightly in the stock's favor. ") : "");
+      wrap.appendChild(el("div", "arb-note", dn + (!d.tlv ? L("התשואה היא שינוי מחיר הסגירה מסוף חודש לסוף חודש, מתואם לפיצולים, בלי דיבידנדים. ", "Return = change in the closing price from month end to month end, adjusted for splits, without dividends. ")
+        : d.adj ? L("התשואה היא שינוי שער הנעילה המתואם של הבורסה מסוף חודש לסוף חודש, בשקלים. שער מתואם יכול לכלול גם דיבידנדים, בשונה ממניות ארה\"ב כאן. ", "Return = change in the exchange's adjusted closing price from month end to month end, in shekels. An adjusted price can include dividends, unlike the US stocks here. ")
+        : L("⚠️ בקובץ אין שער מתואם, ולכן פיצול או דיבידנד ייראו כמו ירידה. התשואה היא שינוי שער הנעילה מסוף חודש לסוף חודש, בשקלים. ", "⚠️ The file has no adjusted price, so a split or a dividend looks like a fall. Return = change in the closing price from month end to month end, in shekels. ")) +
         (tbl.open ? L("תא עם מסגרת מקווקוות: החודש הנוכחי, שעוד לא הסתיים ולא נכלל בממוצע. ", "Dashed cell: the current month, still in progress and left out of the average. ") : "") +
         (tbl.hidden.length ? L("לא מוצגות שנים שהנתונים בהן חלקיים: ", "Years with partial data are not shown: ") + tbl.hidden.slice().reverse().join(", ") + ". " : "") +
-        L("הממוצע מחושב על השנים שמוצגות. נתונים: Twelve Data.", "The average covers the years shown. Data: Twelve Data.")));
-    } else if (hasKey && !retBusy && !retMsg) wrap.appendChild(el("div", "arb-empty", L("הקלידו טיקר כדי לראות את התשואה בכל חודש.", "Type a ticker to see its return in every month.")));
+        L("הממוצע מחושב על השנים שמוצגות. נתונים: ", "The average covers the years shown. Data: ") + (d.tlv ? L("הבורסה לניירות ערך בתל אביב, מהקובץ שנטען.", "Tel Aviv Stock Exchange, from the loaded file.") : "Twelve Data.")));
+    } else if (hasKey && !retBusy && !retMsg && !tlvBox) wrap.appendChild(el("div", "arb-empty", L("הקלידו טיקר כדי לראות את התשואה בכל חודש.", "Type a ticker to see its return in every month.")));
     if (hasKey && !retEditKey) {
       var ck = el("button", "ret-btn ret-btn--ghost ret-more", L("החלפת מפתח הנתונים", "Change the data key")); ck.type = "button"; ck.style.fontWeight = "400"; ck.style.fontSize = "12.5px";
       ck.addEventListener("click", function () { retEditKey = true; retEl.scrollTop = 0; renderRet(); }); wrap.appendChild(ck);
